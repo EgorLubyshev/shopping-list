@@ -1,72 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Строка списка: чекбокс + название + метаданные. Отступы — из dimens. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/row_root"
+<!-- Строка списка: чекбокс + название + метаданные. Отступы — из dimens.
+     Снаружи рамка: в неё кладётся зелёная линия места вставки при перестановке. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/row_frame"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:gravity="center_vertical"
-    android:paddingLeft="@dimen/gutter"
-    android:paddingRight="@dimen/gutter"
-    android:paddingTop="@dimen/row_pad_v"
-    android:paddingBottom="@dimen/row_pad_v"
-    android:background="@drawable/row_bg">
-
-    <View
-        android:id="@+id/hl"
-        android:layout_width="@dimen/row_marker_w"
-        android:layout_height="@dimen/row_marker_h"
-        android:layout_marginRight="@dimen/row_marker_gap"
-        android:layout_gravity="center_vertical"
-        android:background="@color/accent"
-        android:visibility="gone" />
-
-    <ImageView
-        android:id="@+id/cb"
-        android:layout_width="@dimen/checkbox_size"
-        android:layout_height="@dimen/checkbox_size"
-        android:layout_marginRight="@dimen/checkbox_gap"
-        android:src="@drawable/cb_off"
-        android:background="?android:attr/selectableItemBackground"
-        android:contentDescription="@string/cd_item"
-        android:clickable="true"
-        android:focusable="true" />
+    android:layout_height="wrap_content">
 
     <LinearLayout
-        android:layout_width="0dp"
+        android:id="@+id/row_root"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingLeft="@dimen/gutter"
+        android:paddingRight="@dimen/gutter"
+        android:paddingTop="@dimen/row_pad_v"
+        android:paddingBottom="@dimen/row_pad_v"
+        android:background="@drawable/row_bg">
+
+        <View
+            android:id="@+id/hl"
+            android:layout_width="@dimen/row_marker_w"
+            android:layout_height="@dimen/row_marker_h"
+            android:layout_marginRight="@dimen/row_marker_gap"
+            android:layout_gravity="center_vertical"
+            android:background="@color/accent"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/cb"
+            android:layout_width="@dimen/checkbox_size"
+            android:layout_height="@dimen/checkbox_size"
+            android:layout_marginRight="@dimen/checkbox_gap"
+            android:src="@drawable/cb_off"
+            android:background="?android:attr/selectableItemBackground"
+            android:contentDescription="@string/cd_item"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="@dimen/row_title_size"
+                android:textColor="@color/text" />
+
+            <TextView
+                android:id="@+id/meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/row_meta_gap"
+                android:textSize="@dimen/row_meta_size"
+                android:textColor="@color/text_faint"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textSize="@dimen/row_title_size"
-            android:textColor="@color/text" />
-
-        <TextView
-            android:id="@+id/meta"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_meta_gap"
-            android:textSize="@dimen/row_meta_size"
-            android:textColor="@color/text_faint"
+            android:id="@+id/plus"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="center_vertical"
+            android:gravity="center"
+            android:text="+"
+            android:textSize="22sp"
+            android:textColor="@color/accent"
+            android:contentDescription="@string/cd_add_to_category"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?android:attr/selectableItemBackground"
             android:visibility="gone" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/plus"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_gravity="center_vertical"
-        android:gravity="center"
-        android:text="+"
-        android:textSize="22sp"
-        android:textColor="@color/accent"
-        android:contentDescription="@string/cd_add_to_category"
-        android:clickable="true"
-        android:focusable="true"
-        android:background="?android:attr/selectableItemBackground"
+    <!-- Линия места вставки: зелёная полоса сверху (перед пунктом) или снизу (после). -->
+    <View
+        android:id="@+id/insert_mark"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/insert_mark_h"
+        android:layout_gravity="top"
+        android:background="@color/accent"
         android:visibility="gone" />
-</LinearLayout>
+</FrameLayout>

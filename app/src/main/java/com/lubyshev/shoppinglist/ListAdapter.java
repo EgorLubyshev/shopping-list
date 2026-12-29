@@ -3,10 +3,12 @@ package com.lubyshev.shoppinglist;
 import android.content.Context;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -22,6 +24,9 @@ import java.util.List;
  * возвращает null — и приложение падает с NullPointerException.
  * Дополнительно каждый getView() перепроверяет макет convertView и пересоздаёт вью,
  * если она от другого типа строки.
+ *
+ * При перетаскивании подсвечиваются две вещи: зелёная полоска у строки-цели
+ * (перенос в категорию) и линия места вставки (перестановка внутри категории).
  */
 public class ListAdapter extends BaseAdapter {
 
@@ -38,20 +43,24 @@ public class ListAdapter extends BaseAdapter {
     }
 
     private static class Holder {
+        View frame;
         View root;
         View hl;
+        View mark;
         ImageView cb;
         TextView title;
         TextView meta;
         TextView plus;
 
-        Holder(View root) {
-            this.root = root;
-            this.hl = root.findViewById(R.id.hl);
-            this.cb = (ImageView) root.findViewById(R.id.cb);
-            this.title = (TextView) root.findViewById(R.id.title);
-            this.meta = (TextView) root.findViewById(R.id.meta);
-            this.plus = (TextView) root.findViewById(R.id.plus);
+        Holder(View frame) {
+            this.frame = frame;
+            this.root = frame.findViewById(R.id.row_root);
+            this.hl = this.root.findViewById(R.id.hl);
+            this.mark = frame.findViewById(R.id.insert_mark);
+            this.cb = (ImageView) this.root.findViewById(R.id.cb);
+            this.title = (TextView) this.root.findViewById(R.id.title);
+            this.meta = (TextView) this.root.findViewById(R.id.meta);
+            this.plus = (TextView) this.root.findViewById(R.id.plus);
         }
     }
 
@@ -60,6 +69,8 @@ public class ListAdapter extends BaseAdapter {
     private final LayoutInflater inflater;
     private final List<Row> rows = new ArrayList<Row>();
     private long highlightRowId = -1L;
+    private long insertRowId = -1L;
+    private boolean insertBefore = true;
     private final int baseIndent;
     private final int itemIndent;
 
@@ -117,6 +128,25 @@ public class ListAdapter extends BaseAdapter {
         return highlightRowId;
     }
 
+    /**
+     * Линия места вставки при перестановке внутри категории.
+     *
+     * @param rowId  строка, у которой показываем линию (-1 — убрать)
+     * @param before true — линия сверху строки (перед пунктом), false — снизу
+     */
+    public void setInsertMark(long rowId, boolean before) {
+        if (insertRowId == rowId && insertBefore == before) {
+            return;
+        }
+        insertRowId = rowId;
+        insertBefore = before;
+        notifyDataSetChanged();
+    }
+
+    public long insertRowId() {
+        return insertRowId;
+    }
+
     @Override
     public Object getItem(int position) {
         return rowAt(position);
@@ -171,6 +201,17 @@ public class ListAdapter extends BaseAdapter {
         boolean highlighted = row.id == highlightRowId && row.id > 0;
         if (h.hl != null) {
             h.hl.setVisibility(highlighted ? View.VISIBLE : View.GONE);
+        }
+
+        // Линия места вставки — только у пункта основного списка.
+        boolean showMark = row.id == insertRowId && insertRowId > 0 && row.type == Row.ITEM;
+        if (h.mark != null) {
+            h.mark.setVisibility(showMark ? View.VISIBLE : View.GONE);
+            if (showMark) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) h.mark.getLayoutParams();
+                lp.gravity = insertBefore ? Gravity.TOP : Gravity.BOTTOM;
+                h.mark.setLayoutParams(lp);
+            }
         }
 
         final boolean checked = doneRow || row.checked;

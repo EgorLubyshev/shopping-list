@@ -14,6 +14,8 @@ public final class Schema {
 
             // Колонка parent_id остаётся, чтобы обновление поверх старой версии
             // не ломало базу, но вложенности больше нет: значение всегда NULL.
+            // position — старый столбец порядка, pos — актуальный: номер пункта
+            // внутри своей категории (нумерация отдельно по каждой категории).
             "CREATE TABLE IF NOT EXISTS items ("
                     + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
                     + "name TEXT NOT NULL,"
@@ -23,6 +25,7 @@ public final class Schema {
                     + "price REAL,"
                     + "done INTEGER NOT NULL DEFAULT 0,"
                     + "position INTEGER NOT NULL DEFAULT 0,"
+                    + "pos INTEGER NOT NULL DEFAULT 0,"
                     + "created_at INTEGER NOT NULL)",
 
             "CREATE TABLE IF NOT EXISTS products ("
@@ -53,6 +56,9 @@ public final class Schema {
      * Вложенность в приложении невозможна, поэтому у всех старых продуктов
      * parent_id обнуляется: бывшие дочерние пункты становятся обычными
      * плоскими пунктами своей категории и остаются на месте.
+     *
+     * Появление столбца pos (порядок пункта внутри категории) делает
+     * отдельный шаг — см. Migrations.apply().
      */
     public static final String[] MIGRATIONS = {
             "UPDATE items SET parent_id = NULL",

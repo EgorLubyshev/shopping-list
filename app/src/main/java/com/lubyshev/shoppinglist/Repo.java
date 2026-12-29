@@ -16,6 +16,11 @@ import java.util.Map;
  * но новые значения в них не пишутся и не показываются.
  * Вложенности нет: продукт не может быть дочерним элементом другого продукта,
  * parent_id при обновлении базы обнуляется у всех старых продуктов.
+ *
+ * Порядок продуктов внутри категории задаёт столбец pos: нумерация отдельно
+ * по каждой категории, начиная с 1. Новый продукт встаёт в конец своей
+ * категории, при перестановке номера пересчитываются для всей категории.
+ * Старый столбец position держится в том же значении (совместимость).
  */
 public class Repo {
 
@@ -129,7 +134,9 @@ public class Repo {
 
     // -------------------------------------------------------------------- пункты
 
-    private static final String ITEM_COLS = "id,name,category_id,done,position,created_at";
+    private static final String ITEM_COLS = "id,name,category_id,done,pos,position,created_at";
+
+    private static final String ITEM_ORDER = " ORDER BY pos ASC, created_at ASC, id ASC";
 
     private static Item toItem(Map<String, Object> r) {
         Item it = new Item();
@@ -137,25 +144,26 @@ public class Repo {
         it.name = Db.str(r, "name");
         it.categoryId = Db.lng(r, "category_id");
         it.done = Db.num(r, "done") != 0;
+        it.pos = Db.num(r, "pos");
         it.position = Db.num(r, "position");
         it.createdAt = Db.lng(r, "created_at");
         return it;
     }
 
     public List<Item> allItems() {
-        return readItems("SELECT " + ITEM_COLS + " FROM items ORDER BY position ASC, created_at ASC, id ASC");
+        return readItems("SELECT " + ITEM_COLS + " FROM items" + ITEM_ORDER);
     }
 
     public List<Item> pendingItems() {
-        return readItems("SELECT " + ITEM_COLS + " FROM items WHERE done = 0 ORDER BY position ASC, created_at ASC, id ASC");
+        return readItems("SELECT " + ITEM_COLS + " FROM items WHERE done = 0" + ITEM_ORDER);
     }
 
     public List<Item> doneItems() {
-        return readItems("SELECT " + ITEM_COLS + " FROM items WHERE done = 1 ORDER BY position ASC, created_at ASC, id ASC");
+        return readItems("SELECT " + ITEM_COLS + " FROM items WHERE done = 1" + ITEM_ORDER);
     }
 
     public List<Item> itemsOfCategory(long categoryId) {
-        return readItems("SELECT " + ITEM_COLS + " FROM items WHERE category_id = ? ORDER BY position ASC, created_at ASC, id ASC",
+        return readItems("SELECT " + ITEM_COLS + " FROM items WHERE category_id = ?" + ITEM_ORDER,
                 new Object[]{categoryId});
     }
 
@@ -187,7 +195,9 @@ public class Repo {
         v.put("name", clean);
         v.put("category_id", categoryId);
         v.put("done", 0L);
-        v.put("position", nextItemPosition(categoryId));
+        int pos = nextItemPosition(categoryId);
+        v.put("pos", pos);
+        v.put("position", pos);
         v.put("created_at", System.currentTimeMillis());
         return db.insert("items", v);
     }
@@ -217,8 +227,14 @@ public class Repo {
         try {
             Map<String, Object> v = new LinkedHashMap<String, Object>();
             v.put("category_id", categoryId);
-            v.put("position", maxPosition(categoryId) + 1);
+            int pos = maxPosition(categoryId) + 1;
+            v.put("pos", pos);
+            v.put("position", pos);
             db.update("items", v, "id = ?", new Object[]{itemId});
+            // Номера затронутых категорий пересчитываются: в старой категории
+            // пунктов стало меньше, в новой перенесённый пункт — последний.
+            renumberCategory(it.categoryId);
+            renumberCategory(categoryId);
             db.commit();
             return true;
         } catch (RuntimeException e) {
@@ -227,9 +243,67 @@ public class Repo {
         }
     }
 
+    /**
+     * Переставляет продукт внутри своей категории.
+     *
+     * @param before true — продукт встаёт перед целевым, false — после него
+     * @return true, если порядок изменился
+     */
+    public boolean moveItemWithinCategory(long itemId, long targetItemId, boolean before) {
+        Item dragged = item(itemId);
+        Item target = item(targetItemId);
+        if (dragged == null || target == null) {
+            return false;
+        }
+        if (dragged.id == target.id) {
+            return false; // бросок на самого себя — ничего не меняем
+        }
+        if (dragged.categoryId != target.categoryId) {
+            return false; // перестановка только внутри своей категории
+        }
+        List<Item> ordered = itemsOfCategory(dragged.categoryId);
+        List<Long> ids = new ArrayList<Long>();
+        for (Item it : ordered) {
+            ids.add(Long.valueOf(it.id));
+        }
+        List<Long> newOrder = ReorderRules.reorder(ids, itemId, targetItemId, before);
+        if (newOrder == null || newOrder.equals(ids)) {
+            return false; // перестановка невозможна или порядок не меняется
+        }
+        db.begin();
+        try {
+            setOrder(newOrder);
+            db.commit();
+            return true;
+        } catch (RuntimeException e) {
+            db.rollback();
+            throw e;
+        }
+    }
+
+    /** Пересчитывает номера пунктов категории: 1, 2, 3... в текущем порядке. */
+    public void renumberCategory(long categoryId) {
+        List<Item> items = itemsOfCategory(categoryId);
+        List<Long> ids = new ArrayList<Long>();
+        for (Item it : items) {
+            ids.add(Long.valueOf(it.id));
+        }
+        setOrder(ids);
+    }
+
+    /** Записывает номера 1..N в указанном порядке. */
+    private void setOrder(List<Long> orderedIds) {
+        for (int i = 0; i < orderedIds.size(); i++) {
+            Map<String, Object> v = new LinkedHashMap<String, Object>();
+            v.put("pos", i + 1);
+            v.put("position", i + 1);
+            db.update("items", v, "id = ?", new Object[]{orderedIds.get(i)});
+        }
+    }
+
     private int maxPosition(long categoryId) {
         List<Map<String, Object>> rs = db.query(
-                "SELECT COALESCE(MAX(position),0) AS m FROM items WHERE category_id = ?",
+                "SELECT COALESCE(MAX(pos),0) AS m FROM items WHERE category_id = ?",
                 new Object[]{categoryId});
         return rs.isEmpty() ? 0 : Db.num(rs.get(0), "m");
     }
@@ -278,7 +352,7 @@ public class Repo {
 
     private int nextItemPosition(long categoryId) {
         List<Map<String, Object>> rs = db.query(
-                "SELECT COALESCE(MAX(position),0) AS m FROM items WHERE category_id = ?",
+                "SELECT COALESCE(MAX(pos),0) AS m FROM items WHERE category_id = ?",
                 new Object[]{categoryId});
         return rs.isEmpty() ? 0 : Db.num(rs.get(0), "m") + 1;
     }
@@ -347,10 +421,13 @@ public class Repo {
         return categories().isEmpty();
     }
 
-    /** Сортировка продуктов внутри категории: позиция, затем время добавления. */
+    /** Сортировка продуктов внутри категории: номер, затем время добавления. */
     static final Comparator<Item> ORDER = new Comparator<Item>() {
         @Override
         public int compare(Item a, Item b) {
+            if (a.pos != b.pos) {
+                return Integer.compare(a.pos, b.pos);
+            }
             if (a.position != b.position) {
                 return Integer.compare(a.position, b.position);
             }

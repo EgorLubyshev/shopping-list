@@ -17,16 +17,18 @@ import java.util.List;
 
 /**
  * Перетаскивание в списке покупок:
+ *  - продукт можно переставить внутри своей категории: место вставки видно
+ *    по линии у целевого пункта (выше середины строки — перед ним, ниже — после);
  *  - продукт можно перенести в другую категорию: drop над строкой категории или
  *    над продуктом другой категории;
  *  - категорию можно переставить, порядок сохраняется в базе.
  *
  * Вложенности нет: продукт не может стать дочерним элементом другого продукта.
- * Drop над продуктом своей категории, в пустое место или в блок «N выполнено»
- * ничего не меняет.
+ * Drop над продуктом другой категории переносит в его категорию, drop в пустое
+ * место или в блок «N выполнено» ничего не меняет. В блоке «N выполнено»
+ * переупорядочивание не нужно: там порядок не важен.
  *
  * Только штатные API: startDrag + DragShadowBuilder + OnDragListener + OnItemLongClickListener.
- * В блоке «N выполнено» перетаскивание не работает, drop по выполненной категории игнорируется.
  */
 public class DragController implements View.OnDragListener, AdapterView.OnItemLongClickListener {
 
@@ -38,6 +40,9 @@ public class DragController implements View.OnDragListener, AdapterView.OnItemLo
     private final ListAdapter adapter;
     private final Repo repo;
     private final Runnable onChanged;
+
+    /** Что тащат в этот момент (строка-источник); null — жест не наш. */
+    private Row dragSource;
 
     public DragController(ListView list, ListAdapter adapter, Repo repo, Runnable onChanged) {
         this.list = list;
@@ -68,6 +73,7 @@ public class DragController implements View.OnDragListener, AdapterView.OnItemLo
         ClipData data = ClipData.newPlainText(MIME, prefix + row.id);
         View.DragShadowBuilder shadow = new RowShadowBuilder(view, row.title);
         try {
+            // row передаётся как local state: источник жеста известен без обращения к базе
             return view.startDrag(data, shadow, row, 0);
         } catch (RuntimeException e) {
             return false;
@@ -80,21 +86,25 @@ public class DragController implements View.OnDragListener, AdapterView.OnItemLo
     public boolean onDrag(View v, DragEvent event) {
         switch (event.getAction()) {
             case DragEvent.ACTION_DRAG_STARTED:
+                dragSource = event.getLocalState() instanceof Row ? (Row) event.getLocalState() : null;
                 return event.getClipDescription() != null
                         && event.getClipDescription().hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN);
             case DragEvent.ACTION_DRAG_ENTERED:
             case DragEvent.ACTION_DRAG_LOCATION:
-                highlightAt(event.getX(), event.getY());
+                highlightAt(event);
                 return true;
             case DragEvent.ACTION_DRAG_EXITED:
             case DragEvent.ACTION_DRAG_ENDED:
-                adapter.setHighlight(-1L);
+                clearMarks();
+                if (event.getAction() == DragEvent.ACTION_DRAG_ENDED) {
+                    dragSource = null;
+                }
                 return true;
             case DragEvent.ACTION_DROP:
                 Row target = rowAt(event.getX(), event.getY());
-                adapter.setHighlight(-1L);
+                clearMarks();
                 if (target != null && event.getClipData() != null) {
-                    drop(target, event.getClipData());
+                    drop(target, event.getX(), event.getY(), event.getClipData());
                 }
                 return true;
             default:
@@ -102,48 +112,142 @@ public class DragController implements View.OnDragListener, AdapterView.OnItemLo
         }
     }
 
-    private void highlightAt(float x, float y) {
-        Row row = rowAt(x, y);
-        if (row == null || (row.type != Row.CATEGORY && row.type != Row.ITEM)) {
+    /**
+     * Подсветка под пальцем: перестановка внутри категории — линия места вставки,
+     * перенос в другую категорию — зелёная полоска у строки-цели.
+     */
+    private void highlightAt(DragEvent event) {
+        View child = childAt(event.getX(), event.getY());
+        Row target = child == null ? null : rowFor(child);
+        Row source = sourceOf(event);
+
+        if (source != null && source.type == Row.ITEM
+                && ReorderRules.isReorderTarget(target, source.categoryId, source.id)) {
+            boolean before = ReorderRules.insertBefore(event.getY(), child.getTop(), child.getBottom());
             adapter.setHighlight(-1L);
+            adapter.setInsertMark(target.id, before);
             return;
         }
-        adapter.setHighlight(row.id);
+        adapter.setInsertMark(-1L, true);
+        if (target != null && (target.type == Row.CATEGORY || target.type == Row.ITEM)) {
+            adapter.setHighlight(target.id);
+        } else {
+            adapter.setHighlight(-1L);
+        }
     }
 
-    /** Строка под пальцем: позиция адаптера по координатам вью списка. */
-    private Row rowAt(float x, float y) {
+    private void clearMarks() {
+        adapter.setInsertMark(-1L, true);
+        adapter.setHighlight(-1L);
+    }
+
+    /** Строка-источник жеста: из local state или из данных перетаскивания. */
+    private Row sourceOf(DragEvent event) {
+        if (dragSource == null) {
+            dragSource = buildSource(payloadOf(event.getClipData()));
+        }
+        return dragSource;
+    }
+
+    private Row buildSource(String payload) {
+        if (payload == null) {
+            return null;
+        }
+        if (payload.startsWith(ITEM_PREFIX)) {
+            long itemId = Long.parseLong(payload.substring(ITEM_PREFIX.length()));
+            Item it = repo.item(itemId);
+            if (it == null) {
+                return null;
+            }
+            Row r = new Row();
+            r.type = Row.ITEM;
+            r.id = itemId;
+            r.categoryId = it.categoryId;
+            r.title = it.name;
+            return r;
+        }
+        if (payload.startsWith(CATEGORY_PREFIX)) {
+            long categoryId = Long.parseLong(payload.substring(CATEGORY_PREFIX.length()));
+            Category c = repo.category(categoryId);
+            if (c == null) {
+                return null;
+            }
+            Row r = new Row();
+            r.type = Row.CATEGORY;
+            r.id = categoryId;
+            r.categoryId = categoryId;
+            r.title = c.name;
+            return r;
+        }
+        return null;
+    }
+
+    private static String payloadOf(ClipData clip) {
+        if (clip == null || clip.getItemCount() == 0) {
+            return null;
+        }
+        CharSequence text = clip.getItemAt(0) != null ? clip.getItemAt(0).getText() : null;
+        return text == null ? null : text.toString();
+    }
+
+    /** Вью списка под координатами. */
+    private View childAt(float x, float y) {
         for (int i = 0; i < list.getChildCount(); i++) {
             View child = list.getChildAt(i);
             if (x >= child.getLeft() && x <= child.getRight()
                     && y >= child.getTop() && y <= child.getBottom()) {
-                return adapter.rowAt(list.getFirstVisiblePosition() + i);
+                return child;
             }
         }
         return null;
     }
 
+    private Row rowFor(View child) {
+        int index = list.indexOfChild(child);
+        if (index < 0) {
+            return null;
+        }
+        return adapter.rowAt(list.getFirstVisiblePosition() + index);
+    }
+
+    /** Строка под пальцем: позиция адаптера по координатам вью списка. */
+    private Row rowAt(float x, float y) {
+        View child = childAt(x, y);
+        return child == null ? null : rowFor(child);
+    }
+
     // ------------------------------------------------------------------- drop
 
-    private void drop(Row target, ClipData clip) {
-        CharSequence text = clip.getItemAt(0) != null ? clip.getItemAt(0).getText() : null;
-        if (text == null) {
+    private void drop(Row target, float x, float y, ClipData clip) {
+        String payload = payloadOf(clip);
+        if (payload == null) {
             return;
         }
-        String payload = text.toString();
 
         if (payload.startsWith(ITEM_PREFIX)) {
             long itemId = Long.parseLong(payload.substring(ITEM_PREFIX.length()));
             Item dragged = repo.item(itemId);
             long from = dragged == null ? 0L : dragged.categoryId;
-            // Над категорией — переезд в неё; над продуктом другой категории —
-            // переезд в категорию этого продукта. Вложенность невозможна.
+
+            // 1. Перестановка внутри своей категории: палец в верхней половине
+            //    строки цели — перед ним, в нижней — после (в том числе в конец).
+            if (ReorderRules.isReorderTarget(target, from, itemId)) {
+                View child = childAt(x, y);
+                boolean before = child != null
+                        && ReorderRules.insertBefore(y, child.getTop(), child.getBottom());
+                if (repo.moveItemWithinCategory(itemId, target.id, before)) {
+                    onChanged.run();
+                }
+                return;
+            }
+
+            // 2. Над категорией — переезд в неё; над продуктом другой категории —
+            //    переезд в категорию этого продукта. Вложенность невозможна.
             long to = DragRules.targetCategory(target, from);
             if (to > 0 && repo.moveItemToCategory(itemId, to)) {
                 onChanged.run();
             }
-            // над продуктом своей категории, в пустоте или в блоке выполненного —
-            // ничего не меняем
+            // над продуктом другой категории не своей — ничего не меняем
             return;
         }
 

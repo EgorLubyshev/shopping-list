@@ -20,6 +20,8 @@
     <dimen name="row_meta_size">12sp</dimen>
     <dimen name="row_meta_gap">3dp</dimen>
     <dimen name="row_marker_w">3dp</dimen>
+    <!-- Линия места вставки при перестановке внутри категории. -->
+    <dimen name="insert_mark_h">3dp</dimen>
     <dimen name="row_marker_h">20dp</dimen>
     <dimen name="row_marker_gap">8dp</dimen>
     <dimen name="checkbox_size">22dp</dimen>

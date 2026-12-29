@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 public class DbHelper extends SQLiteOpenHelper {
 
     public static final String DB_NAME = "shopping.db";
-    public static final int DB_VERSION = 4;
+    public static final int DB_VERSION = 5;
 
     public DbHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -25,9 +25,9 @@ public class DbHelper extends SQLiteOpenHelper {
         for (String ddl : Schema.DDL) {
             db.execSQL(ddl);
         }
-        // Вложенность удалена: старые дочерние пункты становятся плоскими.
-        for (String sql : Schema.MIGRATIONS) {
-            db.execSQL(sql);
-        }
+        // Версия 5: столбец pos (порядок пункта внутри категории) и заполнение
+        // его текущим порядком показа. Вложенность обнуляется, старое состояние
+        // свёртывания удаляется — всё это в Migrations.apply().
+        Migrations.apply(new AndroidDb(db));
     }
 }

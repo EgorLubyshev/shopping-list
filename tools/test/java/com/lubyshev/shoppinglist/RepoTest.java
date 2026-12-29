@@ -403,6 +403,194 @@ public class RepoTest {
         eq("пункт снова в блоке выполненного", Integer.valueOf(Row.DONE_ITEM),
                 Integer.valueOf(againRows.get(againRows.size() - 1).type));
 
+        System.out.println("== 20. Перестановка внутри категории ==");
+        Connection conn6 = DriverManager.getConnection("jdbc:sqlite::memory:");
+        JdbcDb db6 = new JdbcDb(conn6);
+        for (String ddl : Schema.DDL) {
+            db6.exec(ddl);
+        }
+        Repo ord = new Repo(db6);
+        long oc = ord.addCategory("Овощи");
+        long o1 = ord.addItem("Первый", oc);
+        long o2 = ord.addItem("Второй", oc);
+        long o3 = ord.addItem("Третий", oc);
+        long o4 = ord.addItem("Четвёртый", oc);
+        eq("исходный порядок", "Первый", ord.itemsOfCategory(oc).get(0).name);
+        eq("исходный номер", Integer.valueOf(1), Integer.valueOf(ord.item(o1).pos));
+        eq("четвёртый исходно последний", "Четвёртый", ord.itemsOfCategory(oc).get(3).name);
+
+        ok("перестановка перед целевым", ord.moveItemWithinCategory(o4, o1, true));
+        eq("четвёртый встал первым", "Четвёртый", ord.itemsOfCategory(oc).get(0).name);
+        eq("первый сдвинулся на второе место", "Первый", ord.itemsOfCategory(oc).get(1).name);
+        eq("второй остался третьим", "Второй", ord.itemsOfCategory(oc).get(2).name);
+        eq("третий остался последним", "Третий", ord.itemsOfCategory(oc).get(3).name);
+        eq("номер пересчитан", Integer.valueOf(1), Integer.valueOf(ord.item(o4).pos));
+        eq("номера идут подряд (2)", Integer.valueOf(2), Integer.valueOf(ord.item(o1).pos));
+        eq("номера идут подряд (3)", Integer.valueOf(3), Integer.valueOf(ord.item(o2).pos));
+        eq("номера идут подряд (4)", Integer.valueOf(4), Integer.valueOf(ord.item(o3).pos));
+
+        ok("перестановка после целевого", ord.moveItemWithinCategory(o1, o3, false));
+        eq("первый ушёл в конец", "Первый", ord.itemsOfCategory(oc).get(3).name);
+        eq("порядок после перестановок", "Третий", ord.itemsOfCategory(oc).get(2).name);
+        eq("номер в конце — 4", Integer.valueOf(4), Integer.valueOf(ord.item(o1).pos));
+
+        ok("перестановка в начало", ord.moveItemWithinCategory(o1, o4, true));
+        eq("первый снова первый", "Первый", ord.itemsOfCategory(oc).get(0).name);
+        eq("номер снова 1", Integer.valueOf(1), Integer.valueOf(ord.item(o1).pos));
+
+        ok("бросок на самого себя — ничего", !ord.moveItemWithinCategory(o1, o1, true));
+        eq("порядок не изменился", "Первый", ord.itemsOfCategory(oc).get(0).name);
+        ok("перестановка на то же место — ничего", !ord.moveItemWithinCategory(o4, o2, true));
+        eq("порядок и дальше тот же", "Первый", ord.itemsOfCategory(oc).get(0).name);
+        eq("второй остался на своём месте", "Второй", ord.itemsOfCategory(oc).get(2).name);
+        long fruitCat = ord.addCategory("Фрукты");
+        long foreign = ord.addItem("Чужой", fruitCat);
+        ok("перестановка в чужую категорию — ничего", !ord.moveItemWithinCategory(o1, foreign, true));
+        eq("чужой продукт на месте", Long.valueOf(fruitCat), Long.valueOf(ord.item(foreign).categoryId));
+        eq("наш продукт на месте", Long.valueOf(oc), Long.valueOf(ord.item(o1).categoryId));
+
+        // выполненный пункт не мешает перестановке, а порядок в блоке «N выполнено» не важен
+        ord.setDone(o3, true);
+        ok("перестановка при наличии выполненного", ord.moveItemWithinCategory(o2, o1, true));
+        eq("второй встал первым", "Второй", ord.itemsOfCategory(oc).get(0).name);
+        eq("номера идут подряд", Integer.valueOf(1), Integer.valueOf(ord.item(o2).pos));
+        eq("выполненный пункт остался выполненным", Boolean.TRUE, Boolean.valueOf(ord.item(o3).done));
+        List<Row> rows20 = RowBuilder.build(ord.categories(), ord.allItems());
+        eq("в основном списке первый — Второй", "Второй", rows20.get(1).title);
+        eq("выполненный ушёл в блок «N выполнено»", Integer.valueOf(Row.DONE_ITEM),
+                Integer.valueOf(rows20.get(rows20.size() - 1).type));
+        eq("в блок выполненного попал один пункт", Integer.valueOf(1),
+                Integer.valueOf(ord.countDone()));
+
+        System.out.println("== 21. Порядок сохраняется после перезапуска ==");
+        Repo restarted6 = new Repo(db6);
+        List<Item> order6 = restarted6.itemsOfCategory(oc);
+        eq("порядок сохранился после перезапуска", "Второй", order6.get(0).name);
+        eq("номер сохранился", Integer.valueOf(1), Integer.valueOf(order6.get(0).pos));
+        eq("второй на месте", "Первый", order6.get(1).name);
+        eq("число пунктов не изменилось", Integer.valueOf(4), Integer.valueOf(order6.size()));
+        // экран собирается в том же порядке
+        List<Row> rows6 = RowBuilder.build(restarted6.categories(), restarted6.allItems());
+        eq("на экране первый — Второй", "Второй", rows6.get(1).title);
+        eq("на экране второй — Первый", "Первый", rows6.get(2).title);
+
+        System.out.println("== 22. Новый продукт получает номер в конце категории ==");
+        long o5 = ord.addItem("Пятый", oc);
+        eq("новый продукт встал в конец", "Пятый", ord.itemsOfCategory(oc).get(4).name);
+        eq("номер нового — 5", Integer.valueOf(5), Integer.valueOf(ord.item(o5).pos));
+        eq("старый порядок не сбился", "Второй", ord.itemsOfCategory(oc).get(0).name);
+        long fr = ord.addItem("Яблоко", fruitCat);
+        eq("нумерация другой категории — своя", Integer.valueOf(2), Integer.valueOf(ord.item(fr).pos));
+        eq("в первой категории номер не сбился", Integer.valueOf(5), Integer.valueOf(ord.item(o5).pos));
+        long fr2 = ord.addItem("Груша", fruitCat);
+        eq("во второй категории номер — 3", Integer.valueOf(3), Integer.valueOf(ord.item(fr2).pos));
+
+        System.out.println("== 23. Миграция базы 4 -> 5: появляется pos ==");
+        // старая бака с телефона: таблица items без столбца pos
+        Connection conn7 = DriverManager.getConnection("jdbc:sqlite::memory:");
+        JdbcDb db7 = new JdbcDb(conn7);
+        db7.exec("CREATE TABLE categories (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "name TEXT NOT NULL UNIQUE, position INTEGER NOT NULL DEFAULT 0)");
+        db7.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)");
+        db7.exec("CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "name TEXT NOT NULL, category_id INTEGER NOT NULL, parent_id INTEGER,"
+                + "qty REAL, price REAL, done INTEGER NOT NULL DEFAULT 0,"
+                + "position INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)");
+        db7.exec("INSERT INTO items (id,name,category_id,parent_id,done,position,created_at)"
+                + " VALUES (1,'Молоко',1,NULL,0,1,10)");
+        db7.exec("INSERT INTO items (id,name,category_id,parent_id,done,position,created_at)"
+                + " VALUES (2,'Хлеб',1,NULL,0,2,20)");
+        db7.exec("INSERT INTO items (id,name,category_id,parent_id,done,position,created_at)"
+                + " VALUES (3,'Сыр',1,NULL,0,3,30)");
+        db7.exec("INSERT INTO items (id,name,category_id,parent_id,done,position,created_at)"
+                + " VALUES (4,'Колбаса',2,NULL,0,1,40)");
+        db7.exec("INSERT INTO settings (key,value) VALUES ('done_expanded','0')");
+        ok("до миграции столбца pos нет", !Migrations.hasColumn(db7, "items", "pos"));
+        Migrations.apply(db7);
+        ok("после миграции столбец pos есть", Migrations.hasColumn(db7, "items", "pos"));
+        eq("порядок первой категории сохранён", "Молоко",
+                new Repo(db7).itemsOfCategory(1L).get(0).name);
+        eq("номер первого — 1", Integer.valueOf(1),
+                Integer.valueOf(new Repo(db7).item(1L).pos));
+        eq("номер второго — 2", Integer.valueOf(2),
+                Integer.valueOf(new Repo(db7).item(2L).pos));
+        eq("номер третьего — 3", Integer.valueOf(3),
+                Integer.valueOf(new Repo(db7).item(3L).pos));
+        eq("вторая категория нумеруется отдельно", Integer.valueOf(1),
+                Integer.valueOf(new Repo(db7).item(4L).pos));
+        eq("пункты не пропали", Long.valueOf(4L),
+                Long.valueOf(((Number) scalar(conn7, "SELECT COUNT(*) FROM items")).longValue()));
+        eq("названия сохранены", "Сыр", new Repo(db7).item(3L).name);
+        eq("старый столбец position не расходится с pos", Integer.valueOf(1),
+                Integer.valueOf(new Repo(db7).item(1L).position));
+        eq("старое состояние свёртывания удалено", Long.valueOf(0L),
+                Long.valueOf(((Number) scalar(conn7,
+                        "SELECT COUNT(*) FROM settings WHERE key='done_expanded'")).longValue()));
+        // миграция повторная — ничего не ломает
+        Migrations.apply(db7);
+        eq("повторная миграция не ломает порядок", "Молоко",
+                new Repo(db7).itemsOfCategory(1L).get(0).name);
+        eq("повторная миграция не ломает номера", Integer.valueOf(3),
+                Integer.valueOf(new Repo(db7).item(3L).pos));
+
+        // совсем старая база: без столбца position
+        Connection conn8 = DriverManager.getConnection("jdbc:sqlite::memory:");
+        JdbcDb db8 = new JdbcDb(conn8);
+        db8.exec("CREATE TABLE categories (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "name TEXT NOT NULL UNIQUE, position INTEGER NOT NULL DEFAULT 0)");
+        db8.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)");
+        db8.exec("CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "name TEXT NOT NULL, category_id INTEGER NOT NULL, parent_id INTEGER,"
+                + "qty REAL, price REAL, done INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)");
+        db8.exec("INSERT INTO items (id,name,category_id,parent_id,done,created_at)"
+                + " VALUES (1,'Первый',1,NULL,0,10)");
+        db8.exec("INSERT INTO items (id,name,category_id,parent_id,done,created_at)"
+                + " VALUES (2,'Второй',1,NULL,0,20)");
+        Migrations.apply(db8);
+        ok("старый столбец position достроен", Migrations.hasColumn(db8, "items", "position"));
+        eq("порядок восстановлен", "Первый", new Repo(db8).itemsOfCategory(1L).get(0).name);
+        eq("номера расставлены", Integer.valueOf(2), Integer.valueOf(new Repo(db8).item(2L).pos));
+
+        System.out.println("== 24. Правила перестановки ==");
+        List<Long> ids24 = new java.util.ArrayList<Long>();
+        ids24.add(Long.valueOf(1L));
+        ids24.add(Long.valueOf(2L));
+        ids24.add(Long.valueOf(3L));
+        ids24.add(Long.valueOf(4L));
+        eq("палец выше середины — перед целью", Boolean.TRUE,
+                Boolean.valueOf(ReorderRules.insertBefore(10f, 0f, 100f)));
+        eq("палец ниже середины — после цели", Boolean.FALSE,
+                Boolean.valueOf(ReorderRules.insertBefore(90f, 0f, 100f)));
+        eq("палец ровно посередине — после цели", Boolean.FALSE,
+                Boolean.valueOf(ReorderRules.insertBefore(50f, 0f, 100f)));
+        List<Long> r1 = ReorderRules.reorder(ids24, 4L, 1L, true);
+        eq("перенос четвёртого перед первым", Long.valueOf(4L), r1.get(0));
+        eq("первый сдвинулся", Long.valueOf(1L), r1.get(1));
+        eq("остальные на месте", Long.valueOf(3L), r1.get(3));
+        List<Long> r2 = ReorderRules.reorder(ids24, 1L, 4L, false);
+        eq("перенос первого после четвёртого", Long.valueOf(1L), r2.get(3));
+        eq("четвёртый остался третьим", Long.valueOf(4L), r2.get(2));
+        eq("длина не изменилась", Integer.valueOf(4), Integer.valueOf(r2.size()));
+        eq("перестановка на себя — пусто", null, ReorderRules.reorder(ids24, 2L, 2L, true));
+        eq("неизвестный пункт — пусто", null, ReorderRules.reorder(ids24, 9L, 1L, true));
+        eq("исходный список не тронут", Long.valueOf(1L), ids24.get(0));
+
+        Row reorderTarget = new Row();
+        reorderTarget.type = Row.ITEM;
+        reorderTarget.id = 55L;
+        reorderTarget.categoryId = 100L;
+        ok("свой продукт своей категории — цель перестановки",
+                ReorderRules.isReorderTarget(reorderTarget, 100L, 66L));
+        ok("тот же пункт — не цель", !ReorderRules.isReorderTarget(reorderTarget, 100L, 55L));
+        ok("продукт другой категории — не цель перестановки",
+                !ReorderRules.isReorderTarget(otherItemRow, 100L, 55L));
+        ok("выполненный пункт — не цель перестановки",
+                !ReorderRules.isReorderTarget(doneItemRow, 100L, 55L));
+        ok("строка категории — не цель перестановки",
+                !ReorderRules.isReorderTarget(catRow, 100L, 55L));
+        ok("пустое место — не цель перестановки",
+                !ReorderRules.isReorderTarget(null, 100L, 55L));
+
         System.out.println();
         if (failed == 0) {
             System.out.println("ВСЕ ПРОВЕРКИ ПРОЙДЕНЫ (" + checks + ")");
