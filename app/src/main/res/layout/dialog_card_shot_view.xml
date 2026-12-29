@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Полноэкранный просмотр снимка карты. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_dark">
+
+    <ImageView
+        android:id="@+id/shot_view_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:contentDescription="@string/card_shots_title"
+        android:clickable="true"
+        android:focusable="true" />
+
+    <TextView
+        android:id="@+id/shot_view_date"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|left"
+        android:layout_margin="16dp"
+        android:textSize="@dimen/row_meta_size"
+        android:textColor="@color/text_dim" />
+
+    <TextView
+        android:id="@+id/shot_view_close"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|right"
+        android:layout_margin="16dp"
+        android:minHeight="@dimen/dialog_button_height"
+        android:gravity="center"
+        android:paddingLeft="@dimen/dialog_button_pad"
+        android:paddingRight="@dimen/dialog_button_pad"
+        android:text="@string/close"
+        android:textSize="14sp"
+        android:textColor="@color/accent"
+        android:clickable="true"
+        android:focusable="true"
+        android:background="?android:attr/selectableItemBackground" />
+</FrameLayout>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Заголовок блока «N выполнено»: подпись, блок всегда раскрыт. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingLeft="@dimen/gutter"
+    android:paddingRight="@dimen/gutter"
+    android:paddingTop="@dimen/done_pad_v"
+    android:paddingBottom="@dimen/done_pad_v"
+    android:background="@drawable/row_bg">
+
+    <!-- Блок выполненного всегда раскрыт: стрелки-раскрытия нет, заголовок — подпись. -->
+    <TextView
+        android:id="@+id/count"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:textSize="@dimen/done_size"
+        android:textColor="@color/text_dim" />
+</LinearLayout>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Иерархия цветов тёмной темы: фон → поверхность → текст → приглушённый текст → акцент. -->
+<resources>
+    <!-- фон и поверхности -->
+    <color name="bg">#0F141B</color>
+    <color name="bg_dark">#0A0E14</color>
+    <color name="surface">#161D27</color>
+    <color name="surface_row">#131A23</color>
+    <color name="chip_bg">#1B2330</color>
+    <color name="dialog_bg">#1C2430</color>
+    <color name="dialog_stroke">#2C3644</color>
+
+    <!-- текст -->
+    <color name="text">#EDF1F6</color>
+    <color name="text_dim">#94A1AF</color>
+    <color name="text_faint">#6B7784</color>
+
+    <!-- линии -->
+    <color name="divider">#222B36</color>
+    <color name="checkbox_border">#55616E</color>
+    <color name="ripple">#33FFFFFF</color>
+
+    <!-- акцент -->
+    <color name="accent">#57C46B</color>
+    <color name="accent_dim">#1C3022</color>
+    <color name="accent_soft">#8ADA97</color>
+
+    <color name="warn">#E57373</color>
+</resources>

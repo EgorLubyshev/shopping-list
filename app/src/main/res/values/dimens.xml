@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Единая сетка отступов и размеров экрана. Всё, что можно, задаётся здесь. -->
+<resources>
+    <!-- экран -->
+    <dimen name="gutter">16dp</dimen>
+
+    <!-- шапка -->
+    <dimen name="header_pad_h">16dp</dimen>
+    <dimen name="header_pad_v">18dp</dimen>
+    <dimen name="header_title_size">20sp</dimen>
+    <dimen name="header_add">56dp</dimen>
+    <dimen name="header_add_gap">8dp</dimen>
+    <dimen name="header_add_size">34sp</dimen>
+    <dimen name="header_icon">44dp</dimen>
+    <dimen name="header_icon_pad">10dp</dimen>
+
+    <!-- строки списка -->
+    <dimen name="row_pad_v">11dp</dimen>
+    <dimen name="row_title_size">17sp</dimen>
+    <dimen name="row_meta_size">12sp</dimen>
+    <dimen name="row_meta_gap">3dp</dimen>
+    <dimen name="row_marker_w">3dp</dimen>
+    <dimen name="row_marker_h">20dp</dimen>
+    <dimen name="row_marker_gap">8dp</dimen>
+    <dimen name="checkbox_size">22dp</dimen>
+    <dimen name="checkbox_gap">13dp</dimen>
+    <dimen name="indent_base">16dp</dimen>
+    <!-- Визуальный отступ продукта относительно заголовка категории (один уровень). -->
+    <dimen name="item_indent">28dp</dimen>
+
+    <!-- блок «N выполнено» -->
+    <dimen name="done_pad_v">12dp</dimen>
+    <dimen name="done_size">14sp</dimen>
+    <dimen name="divider_pad_v">12dp</dimen>
+
+    <!-- окна приложения: симметричные поля -->
+    <dimen name="dialog_window_margin">24dp</dimen>
+    <dimen name="dialog_frame_pad_h">20dp</dimen>
+    <dimen name="dialog_frame_pad_t">18dp</dimen>
+    <dimen name="dialog_frame_pad_b">14dp</dimen>
+    <dimen name="dialog_gap">14dp</dimen>
+    <dimen name="dialog_row_height">48dp</dimen>
+    <dimen name="dialog_button_gap">8dp</dimen>
+    <dimen name="dialog_button_height">44dp</dimen>
+    <dimen name="dialog_button_pad">12dp</dimen>
+    <dimen name="dialog_input_pad">14dp</dimen>
+
+    <!-- диалог пункта -->
+    <dimen name="dialog_field_gap">4dp</dimen>
+    <dimen name="label_size">12sp</dimen>
+    <dimen name="field_size">16sp</dimen>
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Диалог добавления/изменения пункта: только название. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:scrollbarStyle="outsideOverlay">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/label_name"
+            android:textSize="@dimen/label_size"
+            android:textColor="@color/text_faint" />
+
+        <EditText
+            android:id="@+id/name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/dialog_field_gap"
+            android:textSize="@dimen/field_size"
+            android:textColor="@color/text"
+            android:textColorHint="@color/text_faint"
+            android:inputType="text"
+            android:imeOptions="actionDone" />
+    </LinearLayout>
+</ScrollView>

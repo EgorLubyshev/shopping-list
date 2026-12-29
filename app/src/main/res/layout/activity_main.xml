@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Главный экран: шапка с названием списка и кнопками, ниже — список. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:background="@color/surface"
+        android:paddingLeft="@dimen/header_pad_h"
+        android:paddingRight="@dimen/header_pad_h"
+        android:paddingTop="@dimen/header_pad_v"
+        android:paddingBottom="@dimen/header_pad_v"
+        android:gravity="center_vertical">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/app_name"
+                android:textSize="@dimen/header_title_size"
+                android:textStyle="bold"
+                android:textColor="@color/text" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/card_shots_btn"
+            android:layout_width="@dimen/header_icon"
+            android:layout_height="@dimen/header_icon"
+            android:layout_marginLeft="@dimen/header_add_gap"
+            android:padding="@dimen/header_icon_pad"
+            android:src="@drawable/ic_card_shot"
+            android:contentDescription="@string/cd_card_shots"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="@drawable/bg_icon_button" />
+
+        <TextView
+            android:id="@+id/btn_add"
+            android:layout_width="@dimen/header_add"
+            android:layout_height="@dimen/header_add"
+            android:layout_marginLeft="@dimen/header_add_gap"
+            android:gravity="center"
+            android:text="+"
+            android:textSize="@dimen/header_add_size"
+            android:textStyle="bold"
+            android:textColor="@color/bg"
+            android:contentDescription="@string/cd_add_category"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="@drawable/bg_add" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
+
+    <ListView
+        android:id="@+id/list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="@null"
+        android:dividerHeight="0dp"
+        android:scrollbarStyle="outsideOverlay"
+        android:clipToPadding="false" />
+</LinearLayout>

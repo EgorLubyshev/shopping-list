@@ -1,0 +1,15 @@
+# Локальное окружение Android: SDK, AVD и ключ подписи (android/keystore/release.jks)
+android/
+
+# Сборка и кэши
+build/
+.gradle/
+local.properties
+*.iml
+
+# Готовый apk — артефакт сборки, в репозитории не хранится
+*.apk
+
+# Логи и временные файлы
+run.log
+v*_launch.png
