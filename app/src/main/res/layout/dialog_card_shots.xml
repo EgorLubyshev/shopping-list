@@ -19,7 +19,7 @@
         android:id="@+id/card_shots_scroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:scrollbarStyle="outsideOverlay">
+        android:scrollbars="none">
 
         <LinearLayout
             android:id="@+id/card_shots_items"

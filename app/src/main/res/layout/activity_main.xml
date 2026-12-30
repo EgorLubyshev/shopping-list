@@ -73,6 +73,6 @@
         android:layout_weight="1"
         android:divider="@null"
         android:dividerHeight="0dp"
-        android:scrollbarStyle="outsideOverlay"
+        android:scrollbars="none"
         android:clipToPadding="false" />
 </LinearLayout>

@@ -31,6 +31,8 @@ public class MainActivity extends Activity implements ListAdapter.Callback {
         setContentView(R.layout.activity_main);
         titleView = (TextView) findViewById(R.id.title);
         SwipeListView list = (SwipeListView) findViewById(R.id.list);
+        // Полосы прокрутки у списка нет: серую линию сбоку убрали.
+        Ui.hideScrollbars(list);
 
         // Кнопка «+» в шапке создаёт категорию.
         findViewById(R.id.btn_add).setOnClickListener(v -> CategoryDialogs.create(this, repo, this::refresh));

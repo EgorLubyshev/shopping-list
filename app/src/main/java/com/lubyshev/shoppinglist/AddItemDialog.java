@@ -56,6 +56,7 @@ public class AddItemDialog {
         }
 
         View v = ctx.getLayoutInflater().inflate(R.layout.dialog_add, null);
+        Ui.hideScrollbars(v);
         nameField = (EditText) v.findViewById(R.id.name);
 
         if (item != null) {

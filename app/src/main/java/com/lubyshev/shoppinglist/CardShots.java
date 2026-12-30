@@ -57,6 +57,7 @@ public final class CardShots {
     /** Открывает раздел со снимками. */
     public void show() {
         View v = ctx.getLayoutInflater().inflate(R.layout.dialog_card_shots, null);
+        Ui.hideScrollbars(v.findViewById(R.id.card_shots_scroll));
         itemsBox = (LinearLayout) v.findViewById(R.id.card_shots_items);
         emptyView = (TextView) v.findViewById(R.id.card_shots_empty);
 
