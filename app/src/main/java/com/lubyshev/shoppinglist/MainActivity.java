@@ -30,7 +30,7 @@ public class MainActivity extends Activity implements ListAdapter.Callback {
 
         setContentView(R.layout.activity_main);
         titleView = (TextView) findViewById(R.id.title);
-        ListView list = (ListView) findViewById(R.id.list);
+        SwipeListView list = (SwipeListView) findViewById(R.id.list);
 
         // Кнопка «+» в шапке создаёт категорию.
         findViewById(R.id.btn_add).setOnClickListener(v -> CategoryDialogs.create(this, repo, this::refresh));
@@ -42,8 +42,13 @@ public class MainActivity extends Activity implements ListAdapter.Callback {
         adapter = new ListAdapter(this, this);
         list.setAdapter(adapter);
 
+        // Свайп по строке: отметка выполнения без прицеливания в чекбокс.
+        SwipeController swipe = new SwipeController(list, adapter, repo, this::refresh);
+        list.setSwipeController(swipe);
+
         // Перетаскивание: пункт в другую категорию, перестановка категорий.
-        DragController drag = new DragController(list, adapter, repo, this::refresh);
+        // Начало перетаскивания отменяет свайп: жест остаётся перетаскиванием.
+        DragController drag = new DragController(list, adapter, repo, this::refresh, swipe);
         list.setOnItemLongClickListener(drag);
         list.setOnDragListener(drag);
 

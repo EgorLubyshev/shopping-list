@@ -71,6 +71,9 @@ public class ListAdapter extends BaseAdapter {
     private long highlightRowId = -1L;
     private long insertRowId = -1L;
     private boolean insertBefore = true;
+
+    /** Гасит тап после свайпа: свайп уже переключил отметку, окно не открываем. */
+    private boolean swipeClick;
     private final int baseIndent;
     private final int itemIndent;
 
@@ -147,6 +150,62 @@ public class ListAdapter extends BaseAdapter {
         return insertRowId;
     }
 
+    // ------------------------------------------------------------------- свайп
+
+    /** Пометить, что следующий тап — эхо свайпа и его надо проигнорировать. */
+    public void setSwipeClick(boolean v) {
+        swipeClick = v;
+    }
+
+    /** Сбросить гашение тапа: начался новый жест. */
+    public void clearSwipeClick() {
+        swipeClick = false;
+    }
+
+    /** Забрать гашение тапа (true — тап был эхом свайпа, его надо проигнорировать). */
+    private boolean consumeSwipeClick() {
+        boolean v = swipeClick;
+        swipeClick = false;
+        return v;
+    }
+
+    /**
+     * Показывает ход свайпа: строка едет за пальцем, полоса-подсказка говорит,
+     * куда уедет пункт (зелёная — в «N выполнено», серая — обратно в верхний
+     * список), а чекбокс показывает будущее состояние пункта.
+     */
+    public void applySwipeVisual(View child, float dx, boolean targetDone) {
+        if (child == null) {
+            return;
+        }
+        View root = child.findViewById(R.id.row_root);
+        if (root != null) {
+            root.setTranslationX(dx);
+        }
+        child.setBackgroundColor(ctx.getResources().getColor(
+                targetDone ? R.color.accent : R.color.swipe_neutral));
+        ImageView check = (ImageView) child.findViewById(R.id.cb);
+        if (check != null) {
+            check.setImageResource(targetDone ? R.drawable.cb_on : R.drawable.cb_off);
+        }
+    }
+
+    /** Возвращает строку на место и убирает подсказку. */
+    public void resetSwipeVisual(View child, boolean done) {
+        if (child == null) {
+            return;
+        }
+        View root = child.findViewById(R.id.row_root);
+        if (root != null) {
+            root.setTranslationX(0f);
+        }
+        child.setBackground(null);
+        ImageView check = (ImageView) child.findViewById(R.id.cb);
+        if (check != null) {
+            check.setImageResource(done ? R.drawable.cb_on : R.drawable.cb_off);
+        }
+    }
+
     @Override
     public Object getItem(int position) {
         return rowAt(position);
@@ -189,6 +248,10 @@ public class ListAdapter extends BaseAdapter {
         int left = baseIndent + (row.type == Row.ITEM ? itemIndent : 0);
         h.root.setPadding(left, h.root.getPaddingTop(),
                 h.root.getPaddingRight(), h.root.getPaddingBottom());
+
+        // Переиспользованная вью: сдвиг свайпа и полосу-подсказку сбрасываем.
+        h.root.setTranslationX(0f);
+        h.frame.setBackground(null);
 
         h.title.setText(row.title);
         h.meta.setText(row.meta);
@@ -248,13 +311,33 @@ public class ListAdapter extends BaseAdapter {
 
         if (catRow) {
             final long categoryId = row.categoryId;
-            h.cb.setOnClickListener(v1 -> cb.onCategoryToggle(categoryId, !checked));
-            h.title.setOnClickListener(v1 -> cb.onCategoryOpen(categoryId));
+            h.cb.setOnClickListener(v1 -> {
+                if (consumeSwipeClick()) {
+                    return; // свайп по строке — тап гасим
+                }
+                cb.onCategoryToggle(categoryId, !checked);
+            });
+            h.title.setOnClickListener(v1 -> {
+                if (consumeSwipeClick()) {
+                    return; // свайп по строке — меню категории не открываем
+                }
+                cb.onCategoryOpen(categoryId);
+            });
             h.plus.setOnClickListener(v1 -> cb.onCategoryAdd(categoryId));
         } else {
             final long itemId = row.id;
-            h.cb.setOnClickListener(v1 -> cb.onItemToggle(itemId, !checked));
-            h.title.setOnClickListener(v1 -> cb.onItemOpen(itemId));
+            h.cb.setOnClickListener(v1 -> {
+                if (consumeSwipeClick()) {
+                    return; // свайп уже переключил отметку — второй раз не переключаем
+                }
+                cb.onItemToggle(itemId, !checked);
+            });
+            h.title.setOnClickListener(v1 -> {
+                if (consumeSwipeClick()) {
+                    return; // свайп уже переключил отметку — «Изменить пункт» не открываем
+                }
+                cb.onItemOpen(itemId);
+            });
             // долгое нажатие не перехватываем: его обрабатывает список (перетаскивание)
         }
         return v;

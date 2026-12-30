@@ -41,14 +41,23 @@ public class DragController implements View.OnDragListener, AdapterView.OnItemLo
     private final Repo repo;
     private final Runnable onChanged;
 
+    /** Контроллер свайпа (может быть null): свайп и перетаскивание не мешают друг другу. */
+    private final SwipeController swipe;
+
     /** Что тащат в этот момент (строка-источник); null — жест не наш. */
     private Row dragSource;
 
     public DragController(ListView list, ListAdapter adapter, Repo repo, Runnable onChanged) {
+        this(list, adapter, repo, onChanged, null);
+    }
+
+    public DragController(ListView list, ListAdapter adapter, Repo repo, Runnable onChanged,
+                          SwipeController swipe) {
         this.list = list;
         this.adapter = adapter;
         this.repo = repo;
         this.onChanged = onChanged;
+        this.swipe = swipe;
     }
 
     // ------------------------------------------------------------- начало жеста
@@ -58,6 +67,12 @@ public class DragController implements View.OnDragListener, AdapterView.OnItemLo
         Row row = adapter.rowAt(position);
         if (row == null) {
             return false;
+        }
+        if (swipe != null && swipe.blocksLongPress()) {
+            // Палец уже пошёл вбок (свайп) — перетаскивание не начинается.
+            // Возвращаем true: жест обработан свайпом, иначе список остаётся
+            // в зависшем состоянии и следующий тап по строке не сработает.
+            return true;
         }
         if (row.type == Row.ITEM) {
             return startDrag(view, row, ITEM_PREFIX);
@@ -74,7 +89,12 @@ public class DragController implements View.OnDragListener, AdapterView.OnItemLo
         View.DragShadowBuilder shadow = new RowShadowBuilder(view, row.title);
         try {
             // row передаётся как local state: источник жеста известен без обращения к базе
-            return view.startDrag(data, shadow, row, 0);
+            boolean started = view.startDrag(data, shadow, row, 0);
+            if (started && swipe != null) {
+                // Началось перетаскивание: свайп по этой строке отменяется.
+                swipe.cancelGesture();
+            }
+            return started;
         } catch (RuntimeException e) {
             return false;
         }
