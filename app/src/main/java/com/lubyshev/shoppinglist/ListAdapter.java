@@ -278,9 +278,11 @@ public class ListAdapter extends BaseAdapter {
             h.title.setTextColor(colorDim);
             h.title.setPaintFlags(h.title.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
         } else if (doneRow) {
+            // Выполненный пункт: приглушённый цвет, но без зачёркивания —
+            // название должно оставаться читаемым.
             h.title.setTypeface(Typeface.DEFAULT);
             h.title.setTextColor(colorFaint);
-            h.title.setPaintFlags(h.title.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+            h.title.setPaintFlags(h.title.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
         } else {
             h.title.setTypeface(Typeface.DEFAULT);
             h.title.setTextColor(colorText);
