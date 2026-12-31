@@ -25,6 +25,11 @@ import java.util.List;
  * Дополнительно каждый getView() перепроверяет макет convertView и пересоздаёт вью,
  * если она от другого типа строки.
  *
+ * Отметка выполнения ставится тапом по длинному чекбоксу: он занимает всю строку,
+ * поэтому тап по любому месту строки (кроме названия пункта и «+») переключает
+ * выполнение. Название пункта — отдельная нажатая зона: тап по нему открывает
+ * «Изменить пункт».
+ *
  * При перетаскивании подсвечиваются две вещи: зелёная полоска у строки-цели
  * (перенос в категорию) и линия места вставки (перестановка внутри категории).
  */
@@ -47,6 +52,8 @@ public class ListAdapter extends BaseAdapter {
         View root;
         View hl;
         View mark;
+        View track;
+        View content;
         ImageView cb;
         TextView title;
         TextView meta;
@@ -57,6 +64,8 @@ public class ListAdapter extends BaseAdapter {
             this.root = frame.findViewById(R.id.row_root);
             this.hl = this.root.findViewById(R.id.hl);
             this.mark = frame.findViewById(R.id.insert_mark);
+            this.track = this.root.findViewById(R.id.cb_track);
+            this.content = this.root.findViewById(R.id.row_content);
             this.cb = (ImageView) this.root.findViewById(R.id.cb);
             this.title = (TextView) this.root.findViewById(R.id.title);
             this.meta = (TextView) this.root.findViewById(R.id.meta);
@@ -72,10 +81,10 @@ public class ListAdapter extends BaseAdapter {
     private long insertRowId = -1L;
     private boolean insertBefore = true;
 
-    /** Гасит тап после свайпа: свайп уже переключил отметку, окно не открываем. */
-    private boolean swipeClick;
     private final int baseIndent;
     private final int itemIndent;
+    private final int checkboxSize;
+    private final int checkboxGap;
 
     public ListAdapter(Context ctx, Callback cb) {
         this.ctx = ctx;
@@ -83,6 +92,8 @@ public class ListAdapter extends BaseAdapter {
         this.inflater = LayoutInflater.from(ctx);
         this.baseIndent = ctx.getResources().getDimensionPixelSize(R.dimen.indent_base);
         this.itemIndent = ctx.getResources().getDimensionPixelSize(R.dimen.item_indent);
+        this.checkboxSize = ctx.getResources().getDimensionPixelSize(R.dimen.checkbox_size);
+        this.checkboxGap = ctx.getResources().getDimensionPixelSize(R.dimen.checkbox_gap);
     }
 
     public void setRows(List<Row> newRows) {
@@ -134,7 +145,7 @@ public class ListAdapter extends BaseAdapter {
     /**
      * Линия места вставки при перестановке внутри категории.
      *
-     * @param rowId  строка, у которой показываем линию (-1 — убрать)
+     * @param rowId строка, у которой показываем линию (-1 — убрать)
      * @param before true — линия сверху строки (перед пунктом), false — снизу
      */
     public void setInsertMark(long rowId, boolean before) {
@@ -148,64 +159,6 @@ public class ListAdapter extends BaseAdapter {
 
     public long insertRowId() {
         return insertRowId;
-    }
-
-    // ------------------------------------------------------------------- свайп
-
-    /** Пометить, что следующий тап — эхо свайпа и его надо проигнорировать. */
-    public void setSwipeClick(boolean v) {
-        swipeClick = v;
-    }
-
-    /** Сбросить гашение тапа: начался новый жест. */
-    public void clearSwipeClick() {
-        swipeClick = false;
-    }
-
-    /** Забрать гашение тапа (true — тап был эхом свайпа, его надо проигнорировать). */
-    private boolean consumeSwipeClick() {
-        boolean v = swipeClick;
-        swipeClick = false;
-        return v;
-    }
-
-    /**
-     * Показывает ход свайпа: строка не едет за пальцем, но видно, куда уедет
-     * пункт (зелёная полоса — в «N выполнено», серая — обратно в верхний
-     * список), а чекбокс показывает будущее состояние пункта.
-     */
-    public void applySwipeVisual(View child, boolean targetDone) {
-        if (child == null) {
-            return;
-        }
-        // Полоса-подсказка: строка не едет за пальцем, поэтому подсветка идёт
-        // по самой строке — видно, куда уедет пункт (зелёная — в «N выполнено»,
-        // серая — обратно в верхний список).
-        View root = child.findViewById(R.id.row_root);
-        if (root != null) {
-            root.setBackgroundColor(ctx.getResources().getColor(
-                    targetDone ? R.color.accent : R.color.swipe_neutral));
-        }
-        ImageView check = (ImageView) child.findViewById(R.id.cb);
-        if (check != null) {
-            check.setImageResource(targetDone ? R.drawable.cb_on : R.drawable.cb_off);
-        }
-    }
-
-    /** Убирает подсказку и возвращает чекбокс в реальное состояние. */
-    public void resetSwipeVisual(View child, boolean done) {
-        if (child == null) {
-            return;
-        }
-        View root = child.findViewById(R.id.row_root);
-        if (root != null) {
-            root.setBackgroundResource(R.drawable.row_bg);
-        }
-        child.setBackground(null);
-        ImageView check = (ImageView) child.findViewById(R.id.cb);
-        if (check != null) {
-            check.setImageResource(done ? R.drawable.cb_on : R.drawable.cb_off);
-        }
     }
 
     @Override
@@ -246,25 +199,44 @@ public class ListAdapter extends BaseAdapter {
         }
         final Holder h = holder;
 
-        // Заголовок категории — без отступа, продукт внутри категории — на один уровень
-        // вправо. Продукты в блоке «N выполнено» встают на ту же вертикаль, что и
-        // в верхнем списке; заголовок категории внутри блока не сдвигается.
-        int left = baseIndent
-                + (row.type == Row.ITEM || row.type == Row.DONE_ITEM ? itemIndent : 0);
-        h.root.setPadding(left, h.root.getPaddingTop(),
-                h.root.getPaddingRight(), h.root.getPaddingBottom());
+        boolean doneRow = row.type == Row.DONE_ITEM;
+        boolean catRow = row.type == Row.CATEGORY;
+        boolean doneCatRow = row.type == Row.DONE_CATEGORY;
+        boolean itemRow = row.type == Row.ITEM || doneRow;
 
-        // Переиспользованная вью: сдвиг свайпа и полосу-подсказку сбрасываем.
-        h.root.setTranslationX(0f);
-        h.frame.setBackground(null);
+        // Отступ: категория — без уровня, продукт — на один уровень вправо.
+        // Продукты в блоке «N выполнено» встают на ту же вертикаль, что и в
+        // верхнем списке; заголовок категории внутри блока не сдвигается.
+        int indent = baseIndent + (itemRow ? itemIndent : 0);
+
+        // Иконка состояния: у пункта — на уровень глубже заголовка категории.
+        FrameLayout.LayoutParams cbLp = (FrameLayout.LayoutParams) h.cb.getLayoutParams();
+        cbLp.width = checkboxSize;
+        cbLp.height = checkboxSize;
+        cbLp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+        cbLp.leftMargin = indent;
+        h.cb.setLayoutParams(cbLp);
+
+        // Полоска строки-цели при перетаскивании — у того же левого края.
+        FrameLayout.LayoutParams hlLp = (FrameLayout.LayoutParams) h.hl.getLayoutParams();
+        hlLp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+        hlLp.leftMargin = indent;
+        h.hl.setLayoutParams(hlLp);
+
+        // Длинный чекбокс во всю ширину строки: тап по строке (кроме названия
+        // и «+») переключает выполнение пункта.
+        h.track.setVisibility(itemRow ? View.VISIBLE : View.GONE);
+        h.track.setBackgroundResource(doneRow ? R.drawable.cb_track_on : R.drawable.cb_track_off);
+
+        // Название и «+» стоят поверх длинного чекбокса: это отдельные
+        // нажатые зоны, отметку они не переключают.
+        int contentLeft = indent + (doneCatRow ? 0 : checkboxSize + checkboxGap);
+        h.content.setPadding(contentLeft, h.content.getPaddingTop(),
+                h.content.getPaddingRight(), h.content.getPaddingBottom());
 
         h.title.setText(row.title);
         h.meta.setText(row.meta);
         h.meta.setVisibility(row.meta == null || row.meta.isEmpty() ? View.GONE : View.VISIBLE);
-
-        boolean doneRow = row.type == Row.DONE_ITEM;
-        boolean catRow = row.type == Row.CATEGORY;
-        boolean doneCatRow = row.type == Row.DONE_CATEGORY;
 
         boolean highlighted = row.id == highlightRowId && row.id > 0;
         if (h.hl != null) {
@@ -289,6 +261,7 @@ public class ListAdapter extends BaseAdapter {
         h.plus.setOnClickListener(null);
         h.cb.setImageResource(checked ? R.drawable.cb_on : R.drawable.cb_off);
         h.cb.setOnClickListener(null);
+        h.track.setOnClickListener(null);
         h.title.setOnClickListener(null);
         h.title.setOnLongClickListener(null);
 
@@ -316,33 +289,15 @@ public class ListAdapter extends BaseAdapter {
 
         if (catRow) {
             final long categoryId = row.categoryId;
-            h.cb.setOnClickListener(v1 -> {
-                if (consumeSwipeClick()) {
-                    return; // свайп по строке — тап гасим
-                }
-                cb.onCategoryToggle(categoryId, !checked);
-            });
-            h.title.setOnClickListener(v1 -> {
-                if (consumeSwipeClick()) {
-                    return; // свайп по строке — меню категории не открываем
-                }
-                cb.onCategoryOpen(categoryId);
-            });
+            h.cb.setOnClickListener(v1 -> cb.onCategoryToggle(categoryId, !checked));
+            h.title.setOnClickListener(v1 -> cb.onCategoryOpen(categoryId));
             h.plus.setOnClickListener(v1 -> cb.onCategoryAdd(categoryId));
         } else {
             final long itemId = row.id;
-            h.cb.setOnClickListener(v1 -> {
-                if (consumeSwipeClick()) {
-                    return; // свайп уже переключил отметку — второй раз не переключаем
-                }
-                cb.onItemToggle(itemId, !checked);
-            });
-            h.title.setOnClickListener(v1 -> {
-                if (consumeSwipeClick()) {
-                    return; // свайп уже переключил отметку — «Изменить пункт» не открываем
-                }
-                cb.onItemOpen(itemId);
-            });
+            h.cb.setOnClickListener(v1 -> cb.onItemToggle(itemId, !checked));
+            // Длинный чекбокс: тап в любом месте строки, кроме названия и «+».
+            h.track.setOnClickListener(v1 -> cb.onItemToggle(itemId, !checked));
+            h.title.setOnClickListener(v1 -> cb.onItemOpen(itemId));
             // долгое нажатие не перехватываем: его обрабатывает список (перетаскивание)
         }
         return v;
@@ -358,7 +313,7 @@ public class ListAdapter extends BaseAdapter {
             // convertView мог прийти от другой строки списка — пересоздаём.
             v = inflater.inflate(R.layout.row_done_header, null);
         }
-        TextView count = (TextView) v.findViewById(R.id.count);
+        TextView count = v.findViewById(R.id.count);
         count.setText(row.title);
         v.setOnClickListener(null);
         v.setClickable(false);

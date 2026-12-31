@@ -1,81 +1,104 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Строка списка: чекбокс + название + метаданные. Отступы — из dimens.
-     Снаружи рамка: в неё кладётся зелёная линия места вставки при перестановке. -->
+<!-- Строка списка: длинный чекбокс во всю ширину + название + метаданные.
+     Тап по длинному чекбоксу (то есть по любому месту строки, кроме названия
+     и «+») переключает выполнение пункта; тап по названию открывает
+     «Изменить пункт». Отступы — из dimens. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/row_frame"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
-    <LinearLayout
+    <FrameLayout
         android:id="@+id/row_root"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingLeft="@dimen/gutter"
-        android:paddingRight="@dimen/gutter"
-        android:paddingTop="@dimen/row_pad_v"
-        android:paddingBottom="@dimen/row_pad_v"
         android:background="@drawable/row_bg">
 
+        <!-- Длинный чекбокс: вся строка — зона переключения выполнения. -->
+        <ImageView
+            android:id="@+id/cb_track"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/cb_track_off"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="@string/cd_item" />
+
+        <!-- Зелёная полоска строки-цели при перетаскивании. -->
         <View
             android:id="@+id/hl"
             android:layout_width="@dimen/row_marker_w"
             android:layout_height="@dimen/row_marker_h"
             android:layout_marginRight="@dimen/row_marker_gap"
-            android:layout_gravity="center_vertical"
+            android:layout_gravity="start|center_vertical"
             android:background="@color/accent"
             android:visibility="gone" />
 
+        <!-- Иконка состояния: пустой или отмеченный квадрат. -->
         <ImageView
             android:id="@+id/cb"
             android:layout_width="@dimen/checkbox_size"
             android:layout_height="@dimen/checkbox_size"
-            android:layout_marginRight="@dimen/checkbox_gap"
-            android:src="@drawable/cb_off"
-            android:background="?android:attr/selectableItemBackground"
+            android:layout_gravity="start|center_vertical"
             android:contentDescription="@string/cd_item"
             android:clickable="true"
             android:focusable="true" />
 
+        <!-- Название и «+» лежат поверх длинного чекбокса: это отдельные
+             нажатые зоны — название открывает пункт, «+» создаёт продукт. -->
         <LinearLayout
-            android:layout_width="0dp"
+            android:id="@+id/row_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingLeft="@dimen/gutter"
+            android:paddingRight="@dimen/gutter"
+            android:paddingTop="@dimen/row_pad_v"
+            android:paddingBottom="@dimen/row_pad_v">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <!-- Название — отдельная нажатая зона: ширина по тексту,
+                     чтобы тап рядом с текстом попадал в длинный чекбокс. -->
+                <TextView
+                    android:id="@+id/title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/row_title_size"
+                    android:textColor="@color/text" />
+
+                <TextView
+                    android:id="@+id/meta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/row_meta_gap"
+                    android:textSize="@dimen/row_meta_size"
+                    android:textColor="@color/text_faint"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textSize="@dimen/row_title_size"
-                android:textColor="@color/text" />
-
-            <TextView
-                android:id="@+id/meta"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/row_meta_gap"
-                android:textSize="@dimen/row_meta_size"
-                android:textColor="@color/text_faint"
+                android:id="@+id/plus"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="center_vertical"
+                android:gravity="center"
+                android:text="+"
+                android:textSize="22sp"
+                android:textColor="@color/accent"
+                android:contentDescription="@string/cd_add_to_category"
+                android:clickable="true"
+                android:focusable="true"
+                android:background="?android:attr/selectableItemBackground"
                 android:visibility="gone" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/plus"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_gravity="center_vertical"
-            android:gravity="center"
-            android:text="+"
-            android:textSize="22sp"
-            android:textColor="@color/accent"
-            android:contentDescription="@string/cd_add_to_category"
-            android:clickable="true"
-            android:focusable="true"
-            android:background="?android:attr/selectableItemBackground"
-            android:visibility="gone" />
-    </LinearLayout>
+    </FrameLayout>
 
     <!-- Линия места вставки: зелёная полоса сверху (перед пунктом) или снизу (после). -->
     <View

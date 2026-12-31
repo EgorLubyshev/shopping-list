@@ -20,9 +20,6 @@
     <color name="checkbox_border">#55616E</color>
     <color name="ripple">#33FFFFFF</color>
 
-    <!-- полоса-подсказка при свайпе: пункт уедет обратно в верхний список -->
-    <color name="swipe_neutral">#3B4756</color>
-
     <!-- акцент -->
     <color name="accent">#57C46B</color>
     <color name="accent_dim">#1C3022</color>

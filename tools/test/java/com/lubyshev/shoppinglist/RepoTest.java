@@ -591,144 +591,43 @@ public class RepoTest {
         ok("пустое место — не цель перестановки",
                 !ReorderRules.isReorderTarget(null, 100L, 55L));
 
-        System.out.println("== 25. Правила свайпа ==");
-        eq("порог свайпа — 60 dp", Integer.valueOf(60), Integer.valueOf(SwipeRules.THRESHOLD_DP));
-        eq("допуск по вертикали — 48 dp", Integer.valueOf(48), Integer.valueOf(SwipeRules.VERTICAL_TOLERANCE_DP));
+        System.out.println("== 25. Перенос пункта между списками ==");
 
-        // на какие строки свайп действует
-        ok("обычный пункт реагирует на свайп", SwipeRules.isSwipeable(Row.ITEM));
-        ok("пункт из блока «N выполнено» реагирует на свайп", SwipeRules.isSwipeable(Row.DONE_ITEM));
-        ok("строка категории не реагирует", !SwipeRules.isSwipeable(Row.CATEGORY));
-        ok("выполненная категория не реагирует", !SwipeRules.isSwipeable(Row.DONE_CATEGORY));
-        ok("заголовок блока не реагирует", !SwipeRules.isSwipeable(Row.DONE_HEADER));
-        ok("разделитель не реагирует", !SwipeRules.isSwipeable(Row.DIVIDER));
-
-        // порог и направление: вертикальное смещение на направление не влияет
-        eq("смещение меньше порога — жест не сработал", Integer.valueOf(0),
-                Integer.valueOf(SwipeRules.direction(100f, 165f)));
-        eq("смещение ровно в порог — жест не сработал", Integer.valueOf(0),
-                Integer.valueOf(SwipeRules.direction(165f, 165f)));
-        eq("смещение больше порога вправо", Integer.valueOf(SwipeRules.RIGHT),
-                Integer.valueOf(SwipeRules.direction(200f, 165f)));
-        eq("смещение больше порога влево", Integer.valueOf(SwipeRules.LEFT),
-                Integer.valueOf(SwipeRules.direction(-200f, 165f)));
-
-        // как жест начался — не важно: дуга вверх-вправо засчитывается
-        ok("чистая горизонталь засчитывается", SwipeRules.isSwipeGesture(200f, 0f, 165f, 132f));
-        ok("дуга вверх-вправо засчитывается", SwipeRules.isSwipeGesture(375f, -130f, 165f, 132f));
-        ok("дуга вниз-вправо засчитывается", SwipeRules.isSwipeGesture(375f, 130f, 165f, 132f));
-        ok("дуга вверх-влево засчитывается", SwipeRules.isSwipeGesture(-375f, -130f, 165f, 132f));
-        ok("вертикальный жест без горизонтали — не свайп",
-                !SwipeRules.isSwipeGesture(10f, -200f, 165f, 132f));
-        ok("горизонтального хода не хватило — не свайп",
-                !SwipeRules.isSwipeGesture(100f, -40f, 165f, 132f));
-        ok("уход за вертикальный допуск — не свайп",
-                !SwipeRules.isSwipeGesture(200f, -200f, 165f, 132f));
-        ok("уход в допуске — свайп засчитывается", SwipeRules.isSwipeGesture(200f, -100f, 165f, 132f));
-
-        // захват жеста: палец пошёл вбок — свайп забирает жест у списка
-        ok("захват: палец вбок", SwipeRules.shouldCapture(40f, 22f));
-        ok("захват: палец вбок влево", SwipeRules.shouldCapture(-40f, 22f));
-        ok("захвата нет: ход ещё мал", !SwipeRules.shouldCapture(10f, 22f));
-        ok("захвата нет: ровно slop", !SwipeRules.shouldCapture(22f, 22f));
-
-        // палец пошёл вбок — долгий тап (перетаскивание) больше не начинается
-        ok("палец вбок", SwipeRules.isSideways(120f, 22f));
-        ok("дрожание пальца — ещё не вбок", !SwipeRules.isSideways(8f, 22f));
-
-        // вертикальный допуск во время свайпа: уход вверх/вниз его не отменяет
-        ok("уход вниз в допуске — свайп не отменяется", SwipeRules.withinVerticalTolerance(100f, 132f));
-        ok("уход вверх в допуске — свайп не отменяется", SwipeRules.withinVerticalTolerance(-100f, 132f));
-        ok("нулевое смещение — в допуске", SwipeRules.withinVerticalTolerance(0f, 132f));
-        ok("уход за допуском — жест возвращается списку", !SwipeRules.withinVerticalTolerance(200f, 132f));
-
-        // выбор строки под свайпом
-        Row swipeStart = new Row();
-        swipeStart.id = 11L;
-        swipeStart.type = Row.ITEM;
-        swipeStart.title = "Начало";
-        Row swipeEnd = new Row();
-        swipeEnd.id = 22L;
-        swipeEnd.type = Row.ITEM;
-        swipeEnd.title = "Конец";
-        eq("START_ROW — строка под пальцем в начале жеста", Long.valueOf(11L),
-                Long.valueOf(SwipeRules.pickRow(swipeStart, swipeEnd, SwipeRules.ROW_START).id));
-        eq("END_ROW — строка под пальцем в момент засчитывания", Long.valueOf(22L),
-                Long.valueOf(SwipeRules.pickRow(swipeStart, swipeEnd, SwipeRules.ROW_END).id));
-        eq("END_ROW без строки под пальцем — строка в начале", Long.valueOf(11L),
-                Long.valueOf(SwipeRules.pickRow(swipeStart, null, SwipeRules.ROW_END).id));
-
-        // действие: свайп в любую сторону переключает отметку
-        eq("свайп вправо по обычному пункту — переключить", Integer.valueOf(SwipeRules.ACTION_TOGGLE),
-                Integer.valueOf(SwipeRules.action(Row.ITEM, SwipeRules.RIGHT)));
-        eq("свайп влево по обычному пункту — переключить", Integer.valueOf(SwipeRules.ACTION_TOGGLE),
-                Integer.valueOf(SwipeRules.action(Row.ITEM, SwipeRules.LEFT)));
-        eq("свайп вправо по пункту из блока — переключить", Integer.valueOf(SwipeRules.ACTION_TOGGLE),
-                Integer.valueOf(SwipeRules.action(Row.DONE_ITEM, SwipeRules.RIGHT)));
-        eq("свайп влево по пункту из блока — переключить", Integer.valueOf(SwipeRules.ACTION_TOGGLE),
-                Integer.valueOf(SwipeRules.action(Row.DONE_ITEM, SwipeRules.LEFT)));
-        eq("свайп по строке категории — ничего", Integer.valueOf(SwipeRules.ACTION_NONE),
-                Integer.valueOf(SwipeRules.action(Row.CATEGORY, SwipeRules.RIGHT)));
-        eq("свайп по заголовку блока — ничего", Integer.valueOf(SwipeRules.ACTION_NONE),
-                Integer.valueOf(SwipeRules.action(Row.DONE_HEADER, SwipeRules.LEFT)));
-        eq("свайп по разделителю — ничего", Integer.valueOf(SwipeRules.ACTION_NONE),
-                Integer.valueOf(SwipeRules.action(Row.DIVIDER, SwipeRules.RIGHT)));
-        eq("без направления — ничего", Integer.valueOf(SwipeRules.ACTION_NONE),
-                Integer.valueOf(SwipeRules.action(Row.ITEM, 0)));
-
-        // итоговое состояние: направление на результат не влияет
-        ok("в верхнем списке свайп вправо отмечает",
-                SwipeRules.targetDone(false, Row.ITEM, SwipeRules.RIGHT));
-        ok("в верхнем списке свайп влево тоже отмечает",
-                SwipeRules.targetDone(false, Row.ITEM, SwipeRules.LEFT));
-        ok("в блоке выполненных свайп вправо снимает",
-                !SwipeRules.targetDone(true, Row.DONE_ITEM, SwipeRules.RIGHT));
-        ok("в блоке выполненных свайп влево тоже снимает",
-                !SwipeRules.targetDone(true, Row.DONE_ITEM, SwipeRules.LEFT));
-        ok("строка категории — состояние не меняется",
-                !SwipeRules.targetDone(false, Row.CATEGORY, SwipeRules.RIGHT));
-        ok("заголовок блока — состояние не меняется",
-                SwipeRules.targetDone(true, Row.DONE_HEADER, SwipeRules.LEFT));
-
-        // подсказка: куда уедет пункт (зелёная полоса — в «N выполнено», серая — обратно)
-        ok("из верхнего списка — в «N выполнено»",
-                SwipeRules.movesToDone(false, Row.ITEM, SwipeRules.RIGHT));
-        ok("из верхнего списка влево — тоже в «N выполнено»",
-                SwipeRules.movesToDone(false, Row.ITEM, SwipeRules.LEFT));
-        ok("из блока — обратно в верхний список",
-                !SwipeRules.movesToDone(true, Row.DONE_ITEM, SwipeRules.RIGHT));
-        ok("из блока влево — тоже обратно",
-                !SwipeRules.movesToDone(true, Row.DONE_ITEM, SwipeRules.LEFT));
-
-        // свайп по пункту: отметка переключается, пункт переезжает между списками
+        // Отметку выполнения ставит тап по длинному чекбоксу: адаптер зовёт
+        // repo.setDone(), список перестраивается, и пункт уезжает из верхнего
+        // списка в блок «N выполнено» и обратно.
         Connection conn9 = DriverManager.getConnection("jdbc:sqlite::memory:");
         JdbcDb db9 = new JdbcDb(conn9);
         for (String ddl : Schema.DDL) {
             db9.exec(ddl);
         }
-        Repo swipeRepo = new Repo(db9);
-        long swCat = swipeRepo.addCategory("Магазин");
-        long swItem = swipeRepo.addItem("Молоко", swCat);
-        List<Row> swRows = RowBuilder.build(swipeRepo.categories(), swipeRepo.allItems());
-        eq("пункт в верхнем списке", Integer.valueOf(Row.ITEM), Integer.valueOf(swRows.get(1).type));
-        boolean swTarget = SwipeRules.targetDone(swipeRepo.item(swItem).done,
-                swRows.get(1).type, SwipeRules.RIGHT);
-        ok("свайп вправо по пункту верхнего списка отмечает", swTarget);
-        swipeRepo.setDone(swItem, swTarget);
-        List<Row> swDoneRows = RowBuilder.build(swipeRepo.categories(), swipeRepo.allItems());
-        eq("после свайпа пункт ушёл в блок «N выполнено»", Integer.valueOf(Row.DONE_ITEM),
-                Integer.valueOf(swDoneRows.get(swDoneRows.size() - 1).type));
-        eq("отметка сохранена в базе", Boolean.TRUE, Boolean.valueOf(swipeRepo.item(swItem).done));
-        boolean swBack = SwipeRules.targetDone(swipeRepo.item(swItem).done,
-                swDoneRows.get(swDoneRows.size() - 1).type, SwipeRules.LEFT);
-        ok("свайп влево по пункту из блока снимает отметку", !swBack);
-        swipeRepo.setDone(swItem, swBack);
-        List<Row> swBackRows = RowBuilder.build(swipeRepo.categories(), swipeRepo.allItems());
-        eq("после снятия пункт вернулся в верхний список", Integer.valueOf(Row.ITEM),
-                Integer.valueOf(swBackRows.get(1).type));
-        eq("название пункта не изменилось", "Молоко", swipeRepo.item(swItem).name);
-        eq("блок «N выполнено» снова пуст", Integer.valueOf(0),
-                Integer.valueOf(swipeRepo.countDone()));
+        Repo listRepo = new Repo(db9);
+        long listCat = listRepo.addCategory("Магазин");
+        long listItem = listRepo.addItem("Молоко", listCat);
+        List<Row> rowsTop = RowBuilder.build(listRepo.categories(), listRepo.allItems());
+        eq("пункт в верхнем списке", Integer.valueOf(Row.ITEM), Integer.valueOf(rowsTop.get(1).type));
+
+        // Тап по длинному чекбоксу: отметка включилась, пункт ушёл вниз.
+        listRepo.setDone(listItem, true);
+        List<Row> rowsDone = RowBuilder.build(listRepo.categories(), listRepo.allItems());
+        eq("после отметки пункт в блоке «N выполнено»", Integer.valueOf(Row.DONE_ITEM),
+                Integer.valueOf(rowsDone.get(rowsDone.size() - 1).type));
+        eq("отметка сохранена в базе", Boolean.TRUE, Boolean.valueOf(listRepo.item(listItem).done));
+        eq("заголовок блока «N выполнено» появился", Integer.valueOf(Row.DONE_HEADER),
+                Integer.valueOf(rowsDone.get(rowsDone.size() - 3).type));
+        eq("в блоке выполнено один пункт", Integer.valueOf(1), Integer.valueOf(listRepo.countDone()));
+
+        // Все пункты категории отмечены — сама категория отмечена.
+        ok("категория отмечена, когда все её пункты отмечены", rowsDone.get(0).checked);
+
+        // Тап ещё раз: пункт вернулся в верхний список.
+        listRepo.setDone(listItem, false);
+        List<Row> rowsBack = RowBuilder.build(listRepo.categories(), listRepo.allItems());
+        eq("после снятия отметки пункт снова в верхнем списке", Integer.valueOf(Row.ITEM),
+                Integer.valueOf(rowsBack.get(1).type));
+        eq("название пункта не изменилось", "Молоко", listRepo.item(listItem).name);
+        eq("блок «N выполнено» снова пуст", Integer.valueOf(0), Integer.valueOf(listRepo.countDone()));
+        ok("категория снова не отмечена", !rowsBack.get(0).checked);
 
         System.out.println();
         if (failed == 0) {

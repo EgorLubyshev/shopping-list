@@ -44,18 +44,8 @@ public class MainActivity extends Activity implements ListAdapter.Callback {
         adapter = new ListAdapter(this, this);
         list.setAdapter(adapter);
 
-        // Свайп по строке: отметка выполнения без прицеливания в чекбокс.
-        // Правило выбора строки: END_ROW — под свайп попадает строка, на которой
-        // палец оказался в момент засчитывания (пользователь просил именно это:
-        // жест может начинаться ниже строки и заканчиваться на строке выше).
-        // Переключатель простой: SwipeRules.ROW_START — строка в начале жеста.
-        SwipeController swipe = new SwipeController(list, adapter, repo, this::refresh,
-                SwipeRules.ROW_END);
-        list.setSwipeController(swipe);
-
         // Перетаскивание: пункт в другую категорию, перестановка категорий.
-        // Начало перетаскивания отменяет свайп: жест остаётся перетаскиванием.
-        DragController drag = new DragController(list, adapter, repo, this::refresh, swipe);
+        DragController drag = new DragController(list, adapter, repo, this::refresh);
         list.setOnItemLongClickListener(drag);
         list.setOnDragListener(drag);
 

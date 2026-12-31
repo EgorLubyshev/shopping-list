@@ -52,7 +52,7 @@ Run $javac @('-encoding','UTF-8','-d',"$build\tools",'tools\Icons.java') 'javac 
 Run $java @('-cp',"$build\tools",'Icons',"$src\res") 'генерация иконок'
 
 Write-Host '=== 2. Проверка хранилища в JVM (настоящий SQLite) ==='
-$coreNames = @('Db.java','Schema.java','Category.java','Item.java','Product.java','Row.java','Fmt.java','Repo.java','RowBuilder.java','CardShot.java','DragRules.java','ReorderRules.java','SwipeRules.java','Migrations.java')
+$coreNames = @('Db.java','Schema.java','Category.java','Item.java','Product.java','Row.java','Fmt.java','Repo.java','RowBuilder.java','CardShot.java','DragRules.java','ReorderRules.java','Migrations.java')
 $coreSrc = @(Get-ChildItem -Filter *.java "$src\java\com\lubyshev\shoppinglist" | Where-Object { $coreNames -contains $_.Name } | ForEach-Object { $_.FullName })
 $testSrc = @(Get-ChildItem -Recurse -Filter *.java 'tools\test\java' | ForEach-Object { $_.FullName })
 & $javac -encoding UTF-8 -cp $jdbc -d "$build\testclasses" ($coreSrc + $testSrc)
