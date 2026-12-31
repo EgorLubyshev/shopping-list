@@ -170,34 +170,36 @@ public class ListAdapter extends BaseAdapter {
     }
 
     /**
-     * Показывает ход свайпа: строка едет за пальцем, полоса-подсказка говорит,
-     * куда уедет пункт (зелёная — в «N выполнено», серая — обратно в верхний
+     * Показывает ход свайпа: строка не едет за пальцем, но видно, куда уедет
+     * пункт (зелёная полоса — в «N выполнено», серая — обратно в верхний
      * список), а чекбокс показывает будущее состояние пункта.
      */
-    public void applySwipeVisual(View child, float dx, boolean targetDone) {
+    public void applySwipeVisual(View child, boolean targetDone) {
         if (child == null) {
             return;
         }
+        // Полоса-подсказка: строка не едет за пальцем, поэтому подсветка идёт
+        // по самой строке — видно, куда уедет пункт (зелёная — в «N выполнено»,
+        // серая — обратно в верхний список).
         View root = child.findViewById(R.id.row_root);
         if (root != null) {
-            root.setTranslationX(dx);
+            root.setBackgroundColor(ctx.getResources().getColor(
+                    targetDone ? R.color.accent : R.color.swipe_neutral));
         }
-        child.setBackgroundColor(ctx.getResources().getColor(
-                targetDone ? R.color.accent : R.color.swipe_neutral));
         ImageView check = (ImageView) child.findViewById(R.id.cb);
         if (check != null) {
             check.setImageResource(targetDone ? R.drawable.cb_on : R.drawable.cb_off);
         }
     }
 
-    /** Возвращает строку на место и убирает подсказку. */
+    /** Убирает подсказку и возвращает чекбокс в реальное состояние. */
     public void resetSwipeVisual(View child, boolean done) {
         if (child == null) {
             return;
         }
         View root = child.findViewById(R.id.row_root);
         if (root != null) {
-            root.setTranslationX(0f);
+            root.setBackgroundResource(R.drawable.row_bg);
         }
         child.setBackground(null);
         ImageView check = (ImageView) child.findViewById(R.id.cb);

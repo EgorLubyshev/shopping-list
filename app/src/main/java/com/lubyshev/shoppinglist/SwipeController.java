@@ -24,6 +24,10 @@ import android.view.ViewConfiguration;
  *    вертикальное движение больше не убивает свайп навсегда;
  *  - жест без горизонтального хода остаётся прокруткой списка, а жест,
  *    ушедший за вертикальный допуск, возвращается списку;
+ *  - строка за пальцем не едет: во время жеста видно только, куда уедет
+ *    пункт (зелёная полоса — в «N выполнено», серая — обратно наверх) и
+ *    будущее состояние чекбокса; при отпускании отката нет — строка плавно
+ *    исчезает, а в новом списке пункт появляется с анимацией;
  *  - как только палец заметно пошёл вбок, жест забирается свайпом
  *    (capturesGesture): список перестаёт прокручиваться, и строка под пальцем
  *    больше не уезжает — палец идёт по застывшим строкам и заканчивает на
@@ -254,7 +258,7 @@ public class SwipeController {
         }
         // Пункт в верхнем списке уедет в «N выполнено», пункт из блока — обратно.
         targetDone = SwipeRules.movesToDone(rowType == Row.DONE_ITEM, rowType, dir);
-        adapter.applySwipeVisual(rowView, dx, targetDone);
+        adapter.applySwipeVisual(rowView, targetDone);
     }
 
     /**
@@ -289,7 +293,13 @@ public class SwipeController {
 
     // ----------------------------------------------------------------- результат
 
-    /** Сохраняем отметку и плавно возвращаем строку на место. */
+    /**
+     * Сохраняем отметку и переносим пункт в другой список.
+     *
+     * Отката назад больше нет: строка за пальцем не ездила, поэтому при
+     * отпускании она просто плавно исчезает, а в новом списке пункт
+     * появляется с анимацией.
+     */
     private void commit() {
         final long id = rowId;
         final boolean done = targetDone;
@@ -299,10 +309,24 @@ public class SwipeController {
         repo.setDone(id, done);
 
         final View root = rowView == null ? null : rowView.findViewById(R.id.row_root);
-        if (root != null) {
-            root.animate().translationX(0f).setDuration(180).start();
+        if (root == null) {
+            refreshList(id, done, myToken);
+            return;
         }
-        handler.postDelayed(new Runnable() {
+        root.animate().alpha(0f).setDuration(180).withEndAction(new Runnable() {
+            @Override
+            public void run() {
+                // Прозрачность возвращаем до перестроения списка: эту вью
+                // может переиспользовать адаптер под другую строку.
+                root.setAlpha(1f);
+                refreshList(id, done, myToken);
+            }
+        }).start();
+    }
+
+    /** Перестраиваем список и показываем пункт в новом списке с анимацией. */
+    private void refreshList(final long id, final boolean done, final int myToken) {
+        handler.post(new Runnable() {
             @Override
             public void run() {
                 if (myToken != token) {
@@ -310,8 +334,32 @@ public class SwipeController {
                 }
                 restore();
                 onChanged.run();
+                // Список перестроен: пункт показываем в новом списке.
+                handler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (myToken != token) {
+                            return;
+                        }
+                        appear(id, done);
+                    }
+                }, 120);
             }
-        }, 200);
+        });
+    }
+
+    /** Пункт появляется в новом списке: плавно проявляется. */
+    private void appear(long id, boolean done) {
+        View child = findRowView(id, done ? Row.DONE_ITEM : Row.ITEM);
+        if (child == null) {
+            return; // пункт не на экране — показывать нечего
+        }
+        View root = child.findViewById(R.id.row_root);
+        if (root == null) {
+            return;
+        }
+        root.setAlpha(0f);
+        root.animate().alpha(1f).setDuration(220).start();
     }
 
     /** Возвращает строку на место и убирает подсказку. */
