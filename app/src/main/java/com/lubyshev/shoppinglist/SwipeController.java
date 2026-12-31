@@ -17,9 +17,20 @@ import android.view.ViewConfiguration;
  * показывает, куда уедет пункт (зелёная — в «N выполнено», серая — обратно
  * в верхний список), и чекбокс в строке показывает будущее состояние.
  *
- * Остальные жесты не ломаются: события не перехватываются, поэтому короткий
- * тап по-прежнему открывает «Изменить пункт», долгий тап — перетаскивание,
- * вертикальное движение — прокрутка списка.
+ * Жест не должен требовать идеальной горизонтали:
+ *  - ось жеста определяется один раз, когда палец сдвинулся дальше slop;
+ *    горизонталь — значит свайп, вертикаль — прокрутка списка;
+ *  - как только жест признан горизонтальным, он переходит под управление
+ *    свайпа (capturesGesture): список в этот момент не прокручивается, и
+ *    последующий уход пальца вверх или вниз свайп уже не отменяет;
+ *  - уход пальца вверх/вниз в пределах VERTICAL_TOLERANCE_DP переживается
+ *    молча, направление свайпа считается только по горизонтали;
+ *  - если палец ушёл дальше допуска, жест возвращается списку — это снова
+ *    прокрутка.
+ *
+ * Остальные жесты не ломаются: короткий тап по-прежнему открывает
+ * «Изменить пункт», долгий тап — перетаскивание, вертикальное движение —
+ * прокрутка списка. События перехватываются только пока жест держит свайп.
  *
  * Правила жеста вынесены в чистый класс SwipeRules (проверяются в JVM),
  * здесь только разбор касаний и картинка.
@@ -43,6 +54,8 @@ public class SwipeController {
 
     private final float thresholdPx;
     private final float slopPx;
+    private final float marginPx;
+    private final float tolerancePx;
 
     private int state = ST_IDLE;
     private float downX;
@@ -54,6 +67,9 @@ public class SwipeController {
 
     /** Палец пошёл вбок: долгий тап (перетаскивание) больше не начинается. */
     private boolean horizontalIntent;
+
+    /** Жест принадлежит свайпу: список не прокручивается. */
+    private boolean captured;
 
     /** Ось жеста определена: дальше вертикаль/горизонталь не пересматриваются. */
     private boolean axisDecided;
@@ -69,6 +85,8 @@ public class SwipeController {
         float density = list.getContext().getResources().getDisplayMetrics().density;
         this.thresholdPx = SwipeRules.THRESHOLD_DP * density;
         this.slopPx = ViewConfiguration.get(list.getContext()).getScaledTouchSlop();
+        this.marginPx = SwipeRules.SWIPE_MARGIN_DP * density;
+        this.tolerancePx = SwipeRules.VERTICAL_TOLERANCE_DP * density;
     }
 
     /**
@@ -81,11 +99,23 @@ public class SwipeController {
     }
 
     /**
+     * Держит ли свайп жест прямо сейчас.
+     *
+     * Пока свайп держит жест, список не прокручивается: иначе уход пальца
+     * вверх или вниз превратил бы свайп в прокрутку и строка уехала бы
+     * из-под пальца.
+     */
+    public boolean capturesGesture() {
+        return captured;
+    }
+
+    /**
      * Отмена жеста: свайп не состоится. Вызывается, когда началось перетаскивание
      * (долгий тап) — перетаскивание остаётся перетаскиванием.
      */
     public void cancelGesture() {
         state = ST_CANCELLED;
+        captured = false;
         restore();
     }
 
@@ -125,6 +155,7 @@ public class SwipeController {
         rowView = null;
         targetDone = false;
         horizontalIntent = false;
+        captured = false;
         axisDecided = false;
         token++;
         // Новый жест снимает гашение тапа от прошлого свайпа.
@@ -158,27 +189,35 @@ public class SwipeController {
         // Ось жеста определяется один раз: сначала пошли вверх-вниз — это прокрутка,
         // сначала вбок — это свайп, и долгий тап (перетаскивание) не должен его перехватить.
         if (!axisDecided) {
-            if (SwipeRules.isVerticalMove(dx, dy, slopPx)) {
+            if (SwipeRules.isVerticalMove(dx, dy, slopPx, marginPx)) {
                 axisDecided = true;
                 cancelGesture();
                 return;
             }
-            if (SwipeRules.isHorizontalMove(dx, dy, slopPx)) {
+            if (SwipeRules.isHorizontalMove(dx, dy, slopPx, marginPx)) {
                 axisDecided = true;
                 horizontalIntent = true;
+                if (!capture()) {
+                    return;
+                }
+            } else {
+                // Жест ещё не определился: ждём, куда пойдёт палец.
+                return;
             }
         }
         if (rowView == null) {
             // Строка на свайп не реагирует (категория, заголовок блока, разделитель).
             return;
         }
-        // Строка под пальцем сменилась (список проскроллили) — отмена.
-        if (!sameRow(ev.getX(), ev.getY())) {
+
+        if (!SwipeRules.withinVerticalTolerance(dy, tolerancePx)) {
+            // Палец ушёл далеко вверх или вниз — это уже прокрутка, а не свайп.
+            // Жест возвращаем списку.
             cancelGesture();
             return;
         }
 
-        int dir = SwipeRules.direction(dx, dy, thresholdPx);
+        int dir = SwipeRules.direction(dx, thresholdPx);
         if (dir == 0) {
             return; // порог ещё не пройден
         }
@@ -194,8 +233,26 @@ public class SwipeController {
         adapter.applySwipeVisual(rowView, dx, targetDone);
     }
 
+    /**
+     * Жест переходит под управление свайпа: список больше не прокручивается.
+     *
+     * Пока жест не определился, список мог подвинуться — строку под пальцем
+     * уточняем по id. Если её уже нет на экране, свайпа не будет.
+     */
+    private boolean capture() {
+        View child = findRowView(rowId, rowType);
+        if (child == null) {
+            cancelGesture();
+            return false;
+        }
+        rowView = child;
+        captured = true;
+        return true;
+    }
+
     /** Палец отпущен: свайп состоялся — переключаем отметку. */
     private void end(MotionEvent ev) {
+        captured = false;
         if (state == ST_ARMED) {
             // Гасим тап: окно «Изменить пункт» после свайпа не открывается.
             adapter.setSwipeClick(true);
@@ -261,17 +318,19 @@ public class SwipeController {
         return null;
     }
 
-    /** Под пальцем всё ещё та же строка? */
-    private boolean sameRow(float x, float y) {
-        View child = childAt(x, y);
-        if (child == null) {
-            return false;
+    /** Вью строки с нужным id среди видимых детей списка. */
+    private View findRowView(long id, int type) {
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View child = list.getChildAt(i);
+            int index = list.indexOfChild(child);
+            if (index < 0) {
+                continue;
+            }
+            Row row = adapter.rowAt(list.getFirstVisiblePosition() + index);
+            if (row != null && row.id == id && row.type == type) {
+                return child;
+            }
         }
-        int index = list.indexOfChild(child);
-        if (index < 0) {
-            return false;
-        }
-        Row row = adapter.rowAt(list.getFirstVisiblePosition() + index);
-        return row != null && row.id == rowId && row.type == rowType;
+        return null;
     }
 }

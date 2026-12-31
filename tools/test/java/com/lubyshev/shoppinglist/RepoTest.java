@@ -593,6 +593,8 @@ public class RepoTest {
 
         System.out.println("== 25. Правила свайпа ==");
         eq("порог свайпа — 60 dp", Integer.valueOf(60), Integer.valueOf(SwipeRules.THRESHOLD_DP));
+        eq("запас горизонтали — 8 dp", Integer.valueOf(8), Integer.valueOf(SwipeRules.SWIPE_MARGIN_DP));
+        eq("допуск по вертикали — 48 dp", Integer.valueOf(48), Integer.valueOf(SwipeRules.VERTICAL_TOLERANCE_DP));
 
         // на какие строки свайп действует
         ok("обычный пункт реагирует на свайп", SwipeRules.isSwipeable(Row.ITEM));
@@ -602,33 +604,43 @@ public class RepoTest {
         ok("заголовок блока не реагирует", !SwipeRules.isSwipeable(Row.DONE_HEADER));
         ok("разделитель не реагирует", !SwipeRules.isSwipeable(Row.DIVIDER));
 
-        // порог и направление
+        // порог и направление: вертикальное смещение на направление не влияет
         eq("смещение меньше порога — жест не сработал", Integer.valueOf(0),
-                Integer.valueOf(SwipeRules.direction(100f, 10f, 165f)));
+                Integer.valueOf(SwipeRules.direction(100f, 165f)));
         eq("смещение ровно в порог — жест не сработал", Integer.valueOf(0),
-                Integer.valueOf(SwipeRules.direction(165f, 10f, 165f)));
+                Integer.valueOf(SwipeRules.direction(165f, 165f)));
         eq("смещение больше порога вправо", Integer.valueOf(SwipeRules.RIGHT),
-                Integer.valueOf(SwipeRules.direction(200f, 10f, 165f)));
+                Integer.valueOf(SwipeRules.direction(200f, 165f)));
         eq("смещение больше порога влево", Integer.valueOf(SwipeRules.LEFT),
-                Integer.valueOf(SwipeRules.direction(-200f, 10f, 165f)));
-        eq("движение скорее вертикальное — жест не сработал", Integer.valueOf(0),
-                Integer.valueOf(SwipeRules.direction(200f, 260f, 165f)));
-        eq("движение скорее вертикальное влево — жест не сработал", Integer.valueOf(0),
-                Integer.valueOf(SwipeRules.direction(-200f, -260f, 165f)));
+                Integer.valueOf(SwipeRules.direction(-200f, 165f)));
+        eq("уход вниз не мешает свайпу вправо", Integer.valueOf(SwipeRules.RIGHT),
+                Integer.valueOf(SwipeRules.direction(200f, 165f)));
+        eq("уход вверх не мешает свайпу влево", Integer.valueOf(SwipeRules.LEFT),
+                Integer.valueOf(SwipeRules.direction(-200f, 165f)));
 
-        // отмена при вертикальном движении
-        ok("вертикальное движение отменяет жест", SwipeRules.isVerticalMove(20f, 200f, 8f));
-        ok("горизонтальное движение не отменяет жест", !SwipeRules.isVerticalMove(200f, 20f, 8f));
-        ok("дрожание пальца не отменяет жест", !SwipeRules.isVerticalMove(3f, 5f, 8f));
-        ok("нулевое движение не отменяет жест", !SwipeRules.isVerticalMove(0f, 0f, 8f));
-        ok("по диагонали — тоже вертикальное движение", SwipeRules.isVerticalMove(120f, 120f, 22f));
+        // ось жеста: вертикаль должна превосходить горизонталь на запас
+        ok("вертикальное движение отменяет жест", SwipeRules.isVerticalMove(20f, 200f, 22f, 22f));
+        ok("горизонтальное движение не отменяет жест", !SwipeRules.isVerticalMove(200f, 20f, 22f, 22f));
+        ok("дрожание пальца не отменяет жест", !SwipeRules.isVerticalMove(30f, 40f, 22f, 22f));
+        ok("нулевое движение не отменяет жест", !SwipeRules.isVerticalMove(0f, 0f, 22f, 22f));
+        ok("вертикаль без запаса — ещё не прокрутка", !SwipeRules.isVerticalMove(20f, 40f, 22f, 22f));
+        ok("вертикаль с запасом — прокрутка", SwipeRules.isVerticalMove(10f, 60f, 22f, 22f));
+        ok("по диагонали — жест ещё не определился", !SwipeRules.isVerticalMove(120f, 120f, 22f, 22f));
 
         // горизонтальное намерение: палец пошёл вбок — долгий тап не мешает свайпу
-        ok("палец вбок — горизонтальный жест", SwipeRules.isHorizontalMove(120f, 10f, 22f));
-        ok("палец вбок влево — горизонтальный жест", SwipeRules.isHorizontalMove(-120f, 10f, 22f));
-        ok("дрожание пальца — ещё не горизонтальный жест", !SwipeRules.isHorizontalMove(8f, 5f, 22f));
-        ok("движение вниз — не горизонтальный жест", !SwipeRules.isHorizontalMove(10f, 120f, 22f));
-        ok("ровно по диагонали — не горизонтальный жест", !SwipeRules.isHorizontalMove(120f, 120f, 22f));
+        ok("палец вбок — горизонтальный жест", SwipeRules.isHorizontalMove(120f, 10f, 22f, 22f));
+        ok("палец вбок влево — горизонтальный жест", SwipeRules.isHorizontalMove(-120f, 10f, 22f, 22f));
+        ok("дрожание пальца — ещё не горизонтальный жест", !SwipeRules.isHorizontalMove(8f, 5f, 22f, 22f));
+        ok("движение вниз — не горизонтальный жест", !SwipeRules.isHorizontalMove(10f, 120f, 22f, 22f));
+        ok("ровно по диагонали — не горизонтальный жест", !SwipeRules.isHorizontalMove(120f, 120f, 22f, 22f));
+        ok("горизонталь с запасом — горизонтальный жест", SwipeRules.isHorizontalMove(60f, 20f, 22f, 22f));
+        ok("без запаса горизонтали — ещё не свайп", !SwipeRules.isHorizontalMove(40f, 20f, 22f, 22f));
+
+        // вертикальный допуск во время свайпа: уход вверх/вниз его не отменяет
+        ok("уход вниз в допуске — свайп не отменяется", SwipeRules.withinVerticalTolerance(100f, 132f));
+        ok("уход вверх в допуске — свайп не отменяется", SwipeRules.withinVerticalTolerance(-100f, 132f));
+        ok("нулевое смещение — в допуске", SwipeRules.withinVerticalTolerance(0f, 132f));
+        ok("уход за допуском — жест возвращается списку", !SwipeRules.withinVerticalTolerance(200f, 132f));
 
         // действие: свайп в любую сторону переключает отметку
         eq("свайп вправо по обычному пункту — переключить", Integer.valueOf(SwipeRules.ACTION_TOGGLE),
