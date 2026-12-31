@@ -17,20 +17,24 @@ import android.view.ViewConfiguration;
  * показывает, куда уедет пункт (зелёная — в «N выполнено», серая — обратно
  * в верхний список), и чекбокс в строке показывает будущее состояние.
  *
- * Жест не должен требовать идеальной горизонтали:
- *  - ось жеста определяется один раз, когда палец сдвинулся дальше slop;
- *    горизонталь — значит свайп, вертикаль — прокрутка списка;
- *  - как только жест признан горизонтальным, он переходит под управление
- *    свайпа (capturesGesture): список в этот момент не прокручивается, и
- *    последующий уход пальца вверх или вниз свайп уже не отменяет;
- *  - уход пальца вверх/вниз в пределах VERTICAL_TOLERANCE_DP переживается
- *    молча, направление свайпа считается только по горизонтали;
- *  - если палец ушёл дальше допуска, жест возвращается списку — это снова
- *    прокрутка.
+ * Жест не требует идеальной горизонтали и не обязан начинаться вбок:
+ *  - свайп засчитывается, когда горизонтальный ход превысил порог (60 dp),
+ *    а вертикальный уход от точки касания остался в допуске (48 dp).
+ *    Дуга «вверх-вправо» работает так же, как чистая горизонталь: раннее
+ *    вертикальное движение больше не убивает свайп навсегда;
+ *  - жест без горизонтального хода остаётся прокруткой списка, а жест,
+ *    ушедший за вертикальный допуск, возвращается списку;
+ *  - как только палец заметно пошёл вбок, жест забирается свайпом
+ *    (capturesGesture): список перестаёт прокручиваться, и строка под пальцем
+ *    больше не уезжает — палец идёт по застывшим строкам и заканчивает на
+ *    той, где остановился;
+ *  - какая строка попадает под свайп, решает правило выбора строки:
+ *    ROW_START (строка под пальцем в начале жеста) или ROW_END (строка под
+ *    пальцем в момент, когда свайп засчитывается).
  *
  * Остальные жесты не ломаются: короткий тап по-прежнему открывает
  * «Изменить пункт», долгий тап — перетаскивание, вертикальное движение —
- * прокрутка списка. События перехватываются только пока жест держит свайп.
+ * прокрутка списка.
  *
  * Правила жеста вынесены в чистый класс SwipeRules (проверяются в JVM),
  * здесь только разбор касаний и картинка.
@@ -43,7 +47,7 @@ public class SwipeController {
     /** Порог пройден: свайп готов, ждём отпускания пальца. */
     private static final int ST_ARMED = 1;
 
-    /** Жест отменён (вертикальное движение, список проскроллили, началось перетаскивание). */
+    /** Жест отменён (уход за допуск, началось перетаскивание). */
     private static final int ST_CANCELLED = 2;
 
     private final SwipeListView list;
@@ -52,9 +56,12 @@ public class SwipeController {
     private final Runnable onChanged;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
+    /** Правило выбора строки: ROW_START или ROW_END. */
+    private final int rowRule;
+
     private final float thresholdPx;
     private final float slopPx;
-    private final float marginPx;
+    private final float capturePx;
     private final float tolerancePx;
 
     private int state = ST_IDLE;
@@ -65,27 +72,40 @@ public class SwipeController {
     private View rowView;
     private boolean targetDone;
 
+    /** Строка под пальцем в начале жеста. */
+    private Row startRow;
+
     /** Палец пошёл вбок: долгий тап (перетаскивание) больше не начинается. */
     private boolean horizontalIntent;
 
     /** Жест принадлежит свайпу: список не прокручивается. */
     private boolean captured;
 
-    /** Ось жеста определена: дальше вертикаль/горизонталь не пересматриваются. */
-    private boolean axisDecided;
+    /** Свайп засчитан: список не должен доводить жест до инерции. */
+    private boolean swipeCommitted;
 
     /** Счётчик жестов: отложенное обновление списка делается только для своего жеста. */
     private int token;
 
     public SwipeController(SwipeListView list, ListAdapter adapter, Repo repo, Runnable onChanged) {
+        this(list, adapter, repo, onChanged, SwipeRules.ROW_START);
+    }
+
+    /**
+     * @param rowRule SwipeRules.ROW_START — строка под пальцем в начале жеста,
+     *               SwipeRules.ROW_END — строка под пальцем в момент засчитывания
+     */
+    public SwipeController(SwipeListView list, ListAdapter adapter, Repo repo, Runnable onChanged,
+                          int rowRule) {
         this.list = list;
         this.adapter = adapter;
         this.repo = repo;
         this.onChanged = onChanged;
+        this.rowRule = rowRule;
         float density = list.getContext().getResources().getDisplayMetrics().density;
         this.thresholdPx = SwipeRules.THRESHOLD_DP * density;
         this.slopPx = ViewConfiguration.get(list.getContext()).getScaledTouchSlop();
-        this.marginPx = SwipeRules.SWIPE_MARGIN_DP * density;
+        this.capturePx = this.slopPx;
         this.tolerancePx = SwipeRules.VERTICAL_TOLERANCE_DP * density;
     }
 
@@ -107,6 +127,16 @@ public class SwipeController {
      */
     public boolean capturesGesture() {
         return captured;
+    }
+
+    /** Засчитан ли свайп (отметка переключена) в этом жесте. */
+    public boolean swipeCommitted() {
+        return swipeCommitted;
+    }
+
+    /** Готов ли свайп: порог пройден, ждём отпускания пальца. */
+    public boolean swipeArmed() {
+        return state == ST_ARMED;
     }
 
     /**
@@ -153,29 +183,22 @@ public class SwipeController {
         rowId = -1L;
         rowType = -1;
         rowView = null;
+        startRow = null;
         targetDone = false;
         horizontalIntent = false;
         captured = false;
-        axisDecided = false;
+        swipeCommitted = false;
         token++;
         // Новый жест снимает гашение тапа от прошлого свайпа.
         adapter.clearSwipeClick();
 
-        View child = childAt(downX, downY);
-        if (child == null) {
+        Row row = rowAt(downX, downY);
+        if (row == null) {
             return;
         }
-        int index = list.indexOfChild(child);
-        if (index < 0) {
-            return;
-        }
-        Row row = adapter.rowAt(list.getFirstVisiblePosition() + index);
-        if (row == null || !SwipeRules.isSwipeable(row.type)) {
-            return; // строки категорий, заголовок блока и разделители не реагируют
-        }
+        startRow = row;
         rowId = row.id;
         rowType = row.type;
-        rowView = child;
     }
 
     /** Палец идёт: следим за горизонтальным смещением. */
@@ -186,46 +209,47 @@ public class SwipeController {
         float dx = ev.getX() - downX;
         float dy = ev.getY() - downY;
 
-        // Ось жеста определяется один раз: сначала пошли вверх-вниз — это прокрутка,
-        // сначала вбок — это свайп, и долгий тап (перетаскивание) не должен его перехватить.
-        if (!axisDecided) {
-            if (SwipeRules.isVerticalMove(dx, dy, slopPx, marginPx)) {
-                axisDecided = true;
-                cancelGesture();
-                return;
-            }
-            if (SwipeRules.isHorizontalMove(dx, dy, slopPx, marginPx)) {
-                axisDecided = true;
-                horizontalIntent = true;
-                if (!capture()) {
-                    return;
-                }
-            } else {
-                // Жест ещё не определился: ждём, куда пойдёт палец.
-                return;
-            }
-        }
-        if (rowView == null) {
-            // Строка на свайп не реагирует (категория, заголовок блока, разделитель).
-            return;
-        }
-
+        // Палец ушёл за вертикальный допуск: жест возвращается списку,
+        // свайпа больше не будет.
         if (!SwipeRules.withinVerticalTolerance(dy, tolerancePx)) {
-            // Палец ушёл далеко вверх или вниз — это уже прокрутка, а не свайп.
-            // Жест возвращаем списку.
             cancelGesture();
             return;
         }
 
+        // Палец пошёл вбок: долгий тап (перетаскивание) больше не начинается.
+        if (!horizontalIntent && SwipeRules.isSideways(dx, slopPx)) {
+            horizontalIntent = true;
+        }
+
+        // Палец пошёл вбок: жест забирается свайпом. С этого момента
+        // список не прокручивается — строка под пальцем не уезжает, жест
+        // остаётся управляемым, а палец идёт по застывшим строкам.
+        if (!captured && SwipeRules.shouldCapture(dx, capturePx)) {
+            captured = true;
+        }
+
+        // Порог свайпа: горизонтальный ход превысил порог.
         int dir = SwipeRules.direction(dx, thresholdPx);
         if (dir == 0) {
             return; // порог ещё не пройден
         }
         if (state != ST_ARMED) {
-            if (SwipeRules.action(rowType, dir) == SwipeRules.ACTION_NONE) {
+            Row target = targetRow(ev);
+            if (target == null || !SwipeRules.isSwipeable(target.type)) {
+                // Строка на свайп не реагирует (категория, заголовок блока,
+                // разделитель) — жест ничего не делает.
                 cancelGesture();
                 return;
             }
+            rowId = target.id;
+            rowType = target.type;
+            View view = findRowView(rowId, rowType);
+            if (view == null) {
+                // Строка ушла из экрана — свайпа не будет.
+                cancelGesture();
+                return;
+            }
+            rowView = view;
             state = ST_ARMED;
         }
         // Пункт в верхнем списке уедет в «N выполнено», пункт из блока — обратно.
@@ -234,20 +258,13 @@ public class SwipeController {
     }
 
     /**
-     * Жест переходит под управление свайпа: список больше не прокручивается.
+     * Строка, которая попадёт под свайп.
      *
-     * Пока жест не определился, список мог подвинуться — строку под пальцем
-     * уточняем по id. Если её уже нет на экране, свайпа не будет.
+     * ROW_START — та, что была под пальцем в начале жеста.
+     * ROW_END — та, что под пальцем сейчас, когда свайп засчитывается.
      */
-    private boolean capture() {
-        View child = findRowView(rowId, rowType);
-        if (child == null) {
-            cancelGesture();
-            return false;
-        }
-        rowView = child;
-        captured = true;
-        return true;
+    private Row targetRow(MotionEvent ev) {
+        return SwipeRules.pickRow(startRow, rowAt(ev.getX(), ev.getY()), rowRule);
     }
 
     /** Палец отпущен: свайп состоялся — переключаем отметку. */
@@ -256,6 +273,7 @@ public class SwipeController {
         if (state == ST_ARMED) {
             // Гасим тап: окно «Изменить пункт» после свайпа не открывается.
             adapter.setSwipeClick(true);
+            swipeCommitted = true;
             commit();
         } else {
             if (horizontalIntent) {
@@ -305,6 +323,19 @@ public class SwipeController {
     }
 
     // ------------------------------------------------------------------ вспомогалки
+
+    /** Строка списка под координатами. */
+    private Row rowAt(float x, float y) {
+        View child = childAt(x, y);
+        if (child == null) {
+            return null;
+        }
+        int index = list.indexOfChild(child);
+        if (index < 0) {
+            return null;
+        }
+        return adapter.rowAt(list.getFirstVisiblePosition() + index);
+    }
 
     /** Вью списка под координатами. */
     private View childAt(float x, float y) {
