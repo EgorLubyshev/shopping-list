@@ -124,7 +124,7 @@ public class RepoTest {
         eq("первая строка — категория", Integer.valueOf(Row.CATEGORY), Integer.valueOf(rows.get(0).type));
         eq("вторая строка — продукт", Integer.valueOf(Row.ITEM), Integer.valueOf(rows.get(1).type));
         eq("в строке продукта — верный id", Long.valueOf(milk), Long.valueOf(rows.get(1).id));
-        eq("у категории счётчик", "2 поз.", rows.get(0).meta);
+        eq("у категории нет подписи", "", rows.get(0).meta);
         eq("у продукта нет метаданных", "", rows.get(1).meta);
 
         System.out.println("== 6. Отметка «куплено» ==");

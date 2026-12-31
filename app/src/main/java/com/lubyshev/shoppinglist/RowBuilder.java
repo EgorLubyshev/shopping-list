@@ -54,7 +54,8 @@ public class RowBuilder {
             catRow.categoryId = c.id;
             catRow.title = c.name;
             catRow.checked = !all.isEmpty() && pending.isEmpty();
-            catRow.meta = pending.isEmpty() ? "" : (pending.size() + " поз.");
+            // Подписи «N поз.» под названием категории больше нет: счётчик
+            // видно по продуктам внутри категории.
             rows.add(catRow);
 
             for (Item it : pending) {
