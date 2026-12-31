@@ -244,8 +244,11 @@ public class ListAdapter extends BaseAdapter {
         }
         final Holder h = holder;
 
-        // Заголовок категории — без отступа, продукт внутри категории — на один уровень вправо.
-        int left = baseIndent + (row.type == Row.ITEM ? itemIndent : 0);
+        // Заголовок категории — без отступа, продукт внутри категории — на один уровень
+        // вправо. Продукты в блоке «N выполнено» встают на ту же вертикаль, что и
+        // в верхнем списке; заголовок категории внутри блока не сдвигается.
+        int left = baseIndent
+                + (row.type == Row.ITEM || row.type == Row.DONE_ITEM ? itemIndent : 0);
         h.root.setPadding(left, h.root.getPaddingTop(),
                 h.root.getPaddingRight(), h.root.getPaddingBottom());
 
