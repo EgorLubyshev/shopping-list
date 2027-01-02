@@ -272,8 +272,8 @@ Apk подписан личным ключом, созданным для это
 powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Скрипт: генерирует иконки → прогоняет JVM-тесты (настоящий SQLite, 262 проверки:
-хранилище и правила жеста свайпа)
+Скрипт: генерирует иконки → прогоняет JVM-тесты (настоящий SQLite, 223 проверки:
+хранилище и перенос пункта между списками)
 → `aapt2 compile/link` → `javac` → `d8` → `zipalign` → `apksigner sign` →
 копирует результат в `Список покупок.apk`.
 Всё лежит внутри проекта: Android SDK в `android/sdk`, Gradle в `android/toolchain`,
