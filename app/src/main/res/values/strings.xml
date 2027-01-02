@@ -28,4 +28,9 @@
     <string name="card_shots_save_error">Не удалось сохранить снимок</string>
     <string name="card_shots_pick_error">На телефоне нет приложения для выбора файлов</string>
     <string name="close">Закрыть</string>
+    <string name="cd_category_items">Список продуктов категории</string>
+    <string name="category_items_hint">Нажмите на название — переименовать. Корзина — удалить пункт.</string>
+    <string name="category_items_empty">В этой категории пока нет продуктов</string>
+    <string name="rename_item">Переименовать пункт</string>
+    <string name="confirm_delete_item">Удалить пункт «%1$s»?</string>
 </resources>

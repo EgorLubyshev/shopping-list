@@ -72,16 +72,17 @@ public class MainActivity extends Activity implements ListAdapter.Callback {
     }
 
     @Override
-    public void onItemOpen(long itemId) {
-        AddItemDialog.showEdit(this, repo, itemId, this::refresh);
-    }
-
-    @Override
     public void onCategoryOpen(long categoryId) {
         Category cat = repo.category(categoryId);
         if (cat != null) {
             CategoryDialogs.categoryOptions(this, repo, cat, this::refresh);
         }
+    }
+
+    @Override
+    public void onCategoryManage(long categoryId) {
+        // Шестерёнка: список продуктов категории — переименование и удаление.
+        CategoryItemsDialog.show(this, repo, categoryId, this::refresh);
     }
 
     @Override

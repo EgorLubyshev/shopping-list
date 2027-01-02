@@ -75,6 +75,51 @@ public class RepoTest {
         }
     }
 
+    /**
+     * Корень проекта: ищем папку app/src/main/java вверх от рабочего каталога.
+     *
+     * Нужен, чтобы обычным JVM-тестом прочитать исходники android-части:
+     * android-классы не грузятся в JVM (нужен android.jar), поэтому wiring
+     * адаптера и главного экрана проверяется по тексту исходников.
+     */
+    private static java.io.File projectRoot() {
+        java.io.File dir = new java.io.File(System.getProperty("user.dir")).getAbsoluteFile();
+        for (int i = 0; i < 6 && dir != null; i++) {
+            if (new java.io.File(dir, "app/src/main/java").isDirectory()) {
+                return dir;
+            }
+            dir = dir.getParentFile();
+        }
+        return new java.io.File(System.getProperty("user.dir")).getAbsoluteFile();
+    }
+
+    /** Текст файла проекта (путь относительно корня) или "", если файла нет. */
+    private static String readSource(String relative) throws Exception {
+        java.io.File f = new java.io.File(projectRoot(), relative);
+        if (!f.isFile()) {
+            return "";
+        }
+        return new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
+    }
+
+    /** Все java-файлы приложения: имя и содержимое. */
+    private static java.util.List<String[]> javaSources() throws Exception {
+        java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+        java.io.File dir = new java.io.File(projectRoot(),
+                "app/src/main/java/com/lubyshev/shoppinglist");
+        java.io.File[] files = dir.listFiles();
+        if (files == null) {
+            return out;
+        }
+        for (java.io.File f : files) {
+            if (f.getName().endsWith(".java")) {
+                out.add(new String[]{f.getName(),
+                        new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8")});
+            }
+        }
+        return out;
+    }
+
     public static void main(String[] args) throws Exception {
         Class.forName("org.sqlite.JDBC");
         Connection conn = DriverManager.getConnection("jdbc:sqlite::memory:");
@@ -628,6 +673,111 @@ public class RepoTest {
         eq("название пункта не изменилось", "Молоко", listRepo.item(listItem).name);
         eq("блок «N выполнено» снова пуст", Integer.valueOf(0), Integer.valueOf(listRepo.countDone()));
         ok("категория снова не отмечена", !rowsBack.get(0).checked);
+
+        System.out.println("== 26. Название — это чекбокс ==");
+
+        // Правила тапа: название пункта отмечает его выполненным.
+        ok("тап по названию пункта отмечает выполнение", TapRules.titleTogglesDone(Row.ITEM));
+        ok("тап по названию выполненного пункта снимает отметку",
+                TapRules.titleTogglesDone(Row.DONE_ITEM));
+        ok("тап по названию категории открывает меню категории",
+                TapRules.titleOpensCategory(Row.CATEGORY));
+        ok("название пункта не открывает меню категории", !TapRules.titleOpensCategory(Row.ITEM));
+        ok("шестерёнка есть у категории основного списка", TapRules.hasGear(Row.CATEGORY));
+        ok("у пункта шестерёнки нет", !TapRules.hasGear(Row.ITEM));
+        ok("в блоке «N выполнено» шестерёнки нет", !TapRules.hasGear(Row.DONE_CATEGORY));
+
+        // Что происходит при тапе по названию: пункт уезжает в блок «N выполнено»
+        // и по второму тапу возвращается обратно.
+        Connection conn10 = DriverManager.getConnection("jdbc:sqlite::memory:");
+        JdbcDb db10 = new JdbcDb(conn10);
+        for (String ddl : Schema.DDL) {
+            db10.exec(ddl);
+        }
+        Repo tapRepo = new Repo(db10);
+        long tapCat = tapRepo.addCategory("Магазин");
+        long tapItem = tapRepo.addItem("Молоко", tapCat);
+        List<Row> tapRows = RowBuilder.build(tapRepo.categories(), tapRepo.allItems());
+        eq("пункт в верхнем списке", Integer.valueOf(Row.ITEM), Integer.valueOf(tapRows.get(1).type));
+
+        // Тап по названию — отметка выполнения.
+        tapRepo.setDone(tapItem, true);
+        tapRows = RowBuilder.build(tapRepo.categories(), tapRepo.allItems());
+        eq("после тапа по названию пункт в блоке «N выполнено»", Integer.valueOf(Row.DONE_ITEM),
+                Integer.valueOf(tapRows.get(tapRows.size() - 1).type));
+        eq("название пункта не изменилось", "Молоко", tapRepo.item(tapItem).name);
+
+        // Повторный тап по названию возвращает пункт обратно.
+        tapRepo.setDone(tapItem, false);
+        tapRows = RowBuilder.build(tapRepo.categories(), tapRepo.allItems());
+        eq("повторный тап вернул пункт в верхний список", Integer.valueOf(Row.ITEM),
+                Integer.valueOf(tapRows.get(1).type));
+        eq("пункт снова невыкупленный", Boolean.FALSE, Boolean.valueOf(tapRepo.item(tapItem).done));
+
+        System.out.println("== 27. Переименование и удаление в списке под шестерёнкой ==");
+
+        // Переименование из списка под шестерёнкой сохраняется.
+        ok("переименование прошло", tapRepo.updateItem(tapItem, "Молоко 3.2%", tapCat));
+        eq("название сохранилось", "Молоко 3.2%", tapRepo.item(tapItem).name);
+        eq("категория не поменялась", Long.valueOf(tapCat), Long.valueOf(tapRepo.item(tapItem).categoryId));
+        // «перезапуск» — новый экземпляр репозитория на той же базе
+        Repo tapRestart = new Repo(db10);
+        eq("после перезапуска название то же", "Молоко 3.2%", tapRestart.item(tapItem).name);
+
+        // Удаление работает и для выполненного пункта.
+        tapRepo.setDone(tapItem, true);
+        ok("удаление выполненного пункта прошло", tapRepo.deleteItem(tapItem));
+        eq("пункт удалён", null, tapRepo.item(tapItem));
+        eq("в категории пусто", Integer.valueOf(0), Integer.valueOf(tapRepo.itemsOfCategory(tapCat).size()));
+
+        System.out.println("== 28. Шестерёнка и «+» в строке категории ==");
+
+        // В строке категории две отдельные кнопки: «+» добавляет продукт,
+        // шестерёнка открывает список правки. Это разные зоны нажатия.
+        String rowXml = readSource("app/src/main/res/layout/row.xml");
+        ok("в строке есть кнопка-шестерёнка", rowXml.contains("@+id/gear"));
+        ok("в строке осталась кнопка «+»", rowXml.contains("@+id/plus"));
+
+        String adapterSrc = readSource("app/src/main/java/com/lubyshev/shoppinglist/ListAdapter.java");
+        ok("в адаптере нет колбэка открытия пункта", !adapterSrc.contains("onItemOpen"));
+        ok("название пункта отмечает выполнение", adapterSrc.contains("cb.onItemToggle(itemId"));
+        ok("шестерёнка зовёт колбэк списка категории", adapterSrc.contains("onCategoryManage"));
+        ok("«+» зовёт колбэк добавления", adapterSrc.contains("onCategoryAdd"));
+
+        String mainSrc = readSource("app/src/main/java/com/lubyshev/shoppinglist/MainActivity.java");
+        ok("в главном экране нет открытия пункта по тапу", !mainSrc.contains("onItemOpen"));
+        ok("шестерёнка открывает список продуктов", mainSrc.contains("CategoryItemsDialog.show"));
+
+        // Пути переименования и удаления: только список под шестерёнкой.
+        String addSrc = readSource("app/src/main/java/com/lubyshev/shoppinglist/AddItemDialog.java");
+        ok("в диалоге добавления больше нет удаления", !addSrc.contains("deleteItem"));
+        ok("в диалоге добавления больше нет переименования", !addSrc.contains("updateItem"));
+
+        String gearSrc = readSource("app/src/main/java/com/lubyshev/shoppinglist/CategoryItemsDialog.java");
+        ok("в списке под шестерёнкой есть переименование", gearSrc.contains("updateItem"));
+        ok("в списке под шестерёнкой есть удаление", gearSrc.contains("deleteItem"));
+        ok("удаление спрашивает подтверждение", gearSrc.contains("confirm_delete_item"));
+
+        // Больше ни один экран android-части не удаляет и не переименовывает пункты.
+        java.util.List<String> deleters = new java.util.ArrayList<String>();
+        java.util.List<String> renamers = new java.util.ArrayList<String>();
+        for (String[] src : javaSources()) {
+            String name = src[0];
+            String body = src[1];
+            if (name.equals("Repo.java") || name.equals("CategoryItemsDialog.java")) {
+                continue; // хранилище и сам список под шестерёнкой — можно
+            }
+            if (body.contains("deleteItem(")) {
+                deleters.add(name);
+            }
+            if (body.contains("updateItem(")) {
+                renamers.add(name);
+            }
+        }
+        eq("удалять пункты больше нечем, кроме списка под шестерёнкой",
+                "[]", deleters.toString());
+        eq("переименовывать пункты больше нечем, кроме списка под шестерёнкой",
+                "[]", renamers.toString());
 
         System.out.println();
         if (failed == 0) {

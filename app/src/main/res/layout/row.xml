@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Строка списка: длинный чекбокс во всю ширину + название + метаданные.
-     Тап по длинному чекбоксу (то есть по любому месту строки, кроме названия
-     и «+») переключает выполнение пункта; тап по названию открывает
-     «Изменить пункт». Отступы — из dimens. -->
+     Тап по длинному чекбоксу (то есть по любому месту строки) переключает
+     выполнение пункта; тап по названию — тоже отметка, отдельного диалога
+     «Изменить пункт» в списке нет. Отступы — из dimens. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/row_frame"
     android:layout_width="match_parent"
@@ -82,6 +82,21 @@
                     android:textColor="@color/text_faint"
                     android:visibility="gone" />
             </LinearLayout>
+
+            <!-- Шестерёнка: правка списка продуктов категории. Рядом с «+»:
+                 «+» добавляет продукт, шестерёнка открывает список правки. -->
+            <ImageView
+                android:id="@+id/gear"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="center_vertical"
+                android:padding="8dp"
+                android:src="@drawable/ic_gear"
+                android:contentDescription="@string/cd_category_items"
+                android:clickable="true"
+                android:focusable="true"
+                android:background="?android:attr/selectableItemBackground"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/plus"

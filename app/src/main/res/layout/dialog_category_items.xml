@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Содержимое списка продуктов категории (открывается шестерёнкой). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/items_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="@dimen/dialog_field_gap"
+        android:text="@string/category_items_hint"
+        android:textSize="@dimen/label_size"
+        android:textColor="@color/text_faint" />
+
+    <TextView
+        android:id="@+id/items_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="@dimen/dialog_field_gap"
+        android:paddingBottom="@dimen/dialog_field_gap"
+        android:text="@string/category_items_empty"
+        android:textSize="@dimen/field_size"
+        android:textColor="@color/text_faint"
+        android:visibility="gone" />
+
+    <ScrollView
+        android:id="@+id/items_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/items_box"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </ScrollView>
+</LinearLayout>

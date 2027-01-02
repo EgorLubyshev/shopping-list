@@ -25,10 +25,11 @@ import java.util.List;
  * Дополнительно каждый getView() перепроверяет макет convertView и пересоздаёт вью,
  * если она от другого типа строки.
  *
- * Отметка выполнения ставится тапом по длинному чекбоксу: он занимает всю строку,
- * поэтому тап по любому месту строки (кроме названия пункта и «+») переключает
- * выполнение. Название пункта — отдельная нажатая зона: тап по нему открывает
- * «Изменить пункт».
+ * Отметка выполнения ставится тапом по длинному чекбоксу: он занимает всю
+ * строку, поэтому тап по любому месту строки переключает выполнение. Название
+ * пункта — тоже зона отметки: тап по нему работает ровно как тап по чекбоксу.
+ * Диалога «Изменить пункт» в списке больше нет: переименование и удаление
+ * живут в списке под шестерёнкой у категории.
  *
  * При перетаскивании подсвечиваются две вещи: зелёная полоска у строки-цели
  * (перенос в категорию) и линия места вставки (перестановка внутри категории).
@@ -38,11 +39,11 @@ public class ListAdapter extends BaseAdapter {
     public interface Callback {
         void onItemToggle(long itemId, boolean done);
 
-        void onItemOpen(long itemId);
-
         void onCategoryOpen(long categoryId);
 
         void onCategoryAdd(long categoryId);
+
+        void onCategoryManage(long categoryId);
 
         void onCategoryToggle(long categoryId, boolean done);
     }
@@ -58,6 +59,7 @@ public class ListAdapter extends BaseAdapter {
         TextView title;
         TextView meta;
         TextView plus;
+        ImageView gear;
 
         Holder(View frame) {
             this.frame = frame;
@@ -70,6 +72,7 @@ public class ListAdapter extends BaseAdapter {
             this.title = (TextView) this.root.findViewById(R.id.title);
             this.meta = (TextView) this.root.findViewById(R.id.meta);
             this.plus = (TextView) this.root.findViewById(R.id.plus);
+            this.gear = (ImageView) this.root.findViewById(R.id.gear);
         }
     }
 
@@ -228,8 +231,8 @@ public class ListAdapter extends BaseAdapter {
         h.track.setVisibility(itemRow ? View.VISIBLE : View.GONE);
         h.track.setBackgroundResource(doneRow ? R.drawable.cb_track_on : R.drawable.cb_track_off);
 
-        // Название и «+» стоят поверх длинного чекбокса: это отдельные
-        // нажатые зоны, отметку они не переключают.
+        // Название, шестерёнка и «+» стоят поверх длинного чекбокса: это
+        // отдельные нажатые зоны.
         int contentLeft = indent + (doneCatRow ? 0 : checkboxSize + checkboxGap);
         h.content.setPadding(contentLeft, h.content.getPaddingTop(),
                 h.content.getPaddingRight(), h.content.getPaddingBottom());
@@ -259,6 +262,9 @@ public class ListAdapter extends BaseAdapter {
         // Кнопка «+» есть только у строк категорий: создать продукт прямо в ней.
         h.plus.setVisibility(catRow ? View.VISIBLE : View.GONE);
         h.plus.setOnClickListener(null);
+        // Шестерёнка — правка списка продуктов категории, тоже только у категории.
+        h.gear.setVisibility(TapRules.hasGear(row.type) ? View.VISIBLE : View.GONE);
+        h.gear.setOnClickListener(null);
         h.cb.setImageResource(checked ? R.drawable.cb_on : R.drawable.cb_off);
         h.cb.setOnClickListener(null);
         h.track.setOnClickListener(null);
@@ -294,12 +300,16 @@ public class ListAdapter extends BaseAdapter {
             h.cb.setOnClickListener(v1 -> cb.onCategoryToggle(categoryId, !checked));
             h.title.setOnClickListener(v1 -> cb.onCategoryOpen(categoryId));
             h.plus.setOnClickListener(v1 -> cb.onCategoryAdd(categoryId));
+            // Шестерёнка: список продуктов категории (переименование и удаление).
+            h.gear.setOnClickListener(v1 -> cb.onCategoryManage(categoryId));
         } else {
             final long itemId = row.id;
             h.cb.setOnClickListener(v1 -> cb.onItemToggle(itemId, !checked));
-            // Длинный чекбокс: тап в любом месте строки, кроме названия и «+».
+            // Длинный чекбокс: тап в любом месте строки.
             h.track.setOnClickListener(v1 -> cb.onItemToggle(itemId, !checked));
-            h.title.setOnClickListener(v1 -> cb.onItemOpen(itemId));
+            // Название пункта — тот же чекбокс: тап по нему отмечает пункт
+            // выполненным, повторный тап возвращает его обратно.
+            h.title.setOnClickListener(v1 -> cb.onItemToggle(itemId, !checked));
             // долгое нажатие не перехватываем: его обрабатывает список (перетаскивание)
         }
         return v;
