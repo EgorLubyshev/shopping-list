@@ -75,6 +75,20 @@ public class RepoTest {
         }
     }
 
+    /** Сколько раз встречается подстрока в тексте. */
+    private static int countOccurrences(String text, String part) {
+        if (text == null || part == null || part.isEmpty()) {
+            return 0;
+        }
+        int n = 0;
+        int i = text.indexOf(part);
+        while (i >= 0) {
+            n++;
+            i = text.indexOf(part, i + part.length());
+        }
+        return n;
+    }
+
     /**
      * Корень проекта: ищем папку app/src/main/java вверх от рабочего каталога.
      *
@@ -778,6 +792,49 @@ public class RepoTest {
                 "[]", deleters.toString());
         eq("переименовывать пункты больше нечем, кроме списка под шестерёнкой",
                 "[]", renamers.toString());
+
+        System.out.println("== 29. В меню категории нет пункта «Отмена» ==");
+
+        // Окно закрывает одна кнопка «ОТМЕНА» внизу — общий механизм AppDialog.list.
+        // Поэтому строки «Отмена» в самом списке опций быть не должно:
+        // она ничего не делала, а выглядела как второй способ закрыть окно.
+        String catDlgSrc = readSource("app/src/main/java/com/lubyshev/shoppinglist/CategoryDialogs.java");
+        int optsStart = catDlgSrc.indexOf("final String[] opts");
+        ok("массив опций меню категории найден", optsStart >= 0);
+        String optsBlock = optsStart < 0 ? "" : catDlgSrc.substring(optsStart,
+                catDlgSrc.indexOf("};", optsStart) + 2);
+        ok("в меню есть переименование", optsBlock.contains("R.string.rename"));
+        ok("в меню есть удаление", optsBlock.contains("R.string.delete"));
+        ok("в меню нет пункта «Отмена»", !optsBlock.contains("R.string.cancel"));
+        eq("в меню ровно две опции", Integer.valueOf(2),
+                Integer.valueOf(countOccurrences(optsBlock, "ctx.getString(")));
+        ok("обработчик реагирует на индекс 0 — переименование",
+                catDlgSrc.contains("index == 0"));
+        ok("обработчик реагирует на индекс 1 — удаление",
+                catDlgSrc.contains("index == 1"));
+        ok("обработчик не реагирует на индекс 2 — такой опции больше нет",
+                !catDlgSrc.contains("index == 2"));
+
+        // Общее правило: ни один список-меню в приложении не содержит пункта «Отмена».
+        java.util.List<String> menusWithCancel = new java.util.ArrayList<String>();
+        for (String[] src : javaSources()) {
+            String body = src[1];
+            if (body.contains("AppDialog.list(") && body.contains("R.string.cancel")) {
+                menusWithCancel.add(src[0]);
+            }
+        }
+        eq("в списках-меню нет пункта «Отмена»", "[]", menusWithCancel.toString());
+
+        // В окне-списке кнопка «Отмена» ровно одна — та, что добавляет AppDialog.list.
+        String appDlgSrc = readSource("app/src/main/java/com/lubyshev/shoppinglist/AppDialog.java");
+        int listStart = appDlgSrc.indexOf("public static Dialog list(");
+        ok("метод окна-списка найден", listStart >= 0);
+        String listBody = listStart < 0 ? "" : appDlgSrc.substring(listStart,
+                appDlgSrc.indexOf("/** Окно ввода текста", listStart));
+        eq("в окне-списке одна кнопка «Отмена»", Integer.valueOf(1),
+                Integer.valueOf(countOccurrences(listBody, "R.string.cancel")));
+        ok("«Отмена» добавлена кнопкой окна, а не строкой списка",
+                listBody.contains("button(d, ctx.getString(R.string.cancel)"));
 
         System.out.println();
         if (failed == 0) {

@@ -9,12 +9,17 @@ public final class CategoryDialogs {
     private CategoryDialogs() {
     }
 
-    /** Меню категории: переименовать, удалить, отмена. */
+    /**
+     * Меню категории: переименовать, удалить.
+     *
+     * Пункта «Отмена» в списке нет: окно закрывает кнопка «ОТМЕНА» внизу,
+     * её добавляет общий механизм AppDialog.list. Дублировать её строкой
+     * в списке было бессмысленно — такая строка ничего не делала.
+     */
     public static void categoryOptions(final Activity ctx, final Repo repo, final Category cat, final Runnable onChanged) {
         final String[] opts = {
                 ctx.getString(R.string.rename),
-                ctx.getString(R.string.delete),
-                ctx.getString(R.string.cancel)
+                ctx.getString(R.string.delete)
         };
         AppDialog.list(ctx, cat.name, opts, new AppDialog.ItemCallback() {
             @Override
